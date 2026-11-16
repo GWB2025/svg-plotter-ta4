@@ -10,13 +10,17 @@ class Element {
     this.style = {}; this.dataset = {}; this.options = []; this.events = {};
   }
   append(...children) { this.options.push(...children); }
+  insertBefore(child, before) { this.options.splice(this.options.indexOf(before), 0, child); child.parent = this; }
+  remove() { this.parent.options.splice(this.parent.options.indexOf(this), 1); }
+  querySelector() { return this.options.find(option => option.value === 'custom'); }
+  get selectedOptions() { return this.options.filter(option => option.value === this.value); }
   replaceChildren(...children) { this.options = children; }
   setAttribute(name, value) { this[name] = value; }
   addEventListener(name, handler) { this.events[name] = handler; }
   click() {}
 }
 
-async function windowFixture() {
+async function windowFixture(pageData = {schema:1,revision:0,sizes:[]}) {
   const elements = new Map([...fs.readFileSync('docs/plotting.html', 'utf8')
     .matchAll(/id="([^"]+)"/g)].map(match => [match[1], new Element()]));
   elements.set('postcard-loaded', new Element());
@@ -27,7 +31,8 @@ async function windowFixture() {
   for (const [id,value] of Object.entries({'page-width':'210','page-height':'297',
     'svg-mode':'actual','svg-margin':'20','svg-rotation':'0',
     'svg-treatment':'outlines','svg-spacing':'.5'})) get(id).value = value;
-  get('page-size').options = ['210,297','148,105','105,148','custom'].map(value => ({value}));
+  get('page-size').value='210,297';
+  get('page-size').options = ['210,297','148,105','105,148','85,54','54,85','custom'].map(value => Object.assign(new Element(), {value}));
   const state = {phase:'ready',connected:true,busy:false,homed:true,saved_plot:false};
   const source = Object.assign([[[10,20],[287,190]]],
     {width:297,height:210,colours:['#ff0000']});
@@ -45,6 +50,8 @@ async function windowFixture() {
     SVGImport:{...SVGImport,extractPaths:() => structuredClone(source)},
     PenInventory:{suggest:() => ''},
     PageGuides: require('../assets/page-guides.js'),
+    PageSizes: require('../assets/page-sizes.js'),
+    PlotterProfiles:{setAvailability:()=>{},current:{width:210,height:297,driver:'grbl-z',x_direction:1,y_direction:-1,pen_up:.5,pen_down:5,draw_feed:900,travel_feed:2400,lift_feed:1200,stroke_feed:3000}},
     PenSwatches: require('../assets/pen-swatches.js'),
     TextImport: require('../assets/text-import.js'),
     TextEditor: {open:async (text,name)=>textImports.push({text,name}),setPlotAvailability:()=>{}},
@@ -58,6 +65,15 @@ async function windowFixture() {
         case '/api/status': result = structuredClone(state); break;
         case '/api/devices': result = {devices:[]}; break;
         case '/api/job': result = {job:null}; break;
+        case '/api/page-sizes': {
+          if(options.body){
+            const {action,item}=JSON.parse(options.body);
+            if(action==='save')pageData.sizes.push({...item,id:'page-test'});
+            else pageData.sizes=pageData.sizes.filter(p=>p.id!==item.id);
+            pageData.revision++;
+          }
+          result=structuredClone(pageData);break;
+        }
         case '/api/identity': result = {pen_inventory:true}; break;
         case '/api/load': {
           const payload = JSON.parse(options.body); loads.push(payload);
@@ -228,4 +244,41 @@ test('switching to a smaller export-only bed clears stale output and blocks dire
   assert.equal(ui.get('plot-connect').disabled,true);
   assert.equal(ui.get('plot-ready').checked,false);
   assert.equal(ui.get('prepared-svg-download').disabled,true);
+});
+
+test('business card dimensions and named custom pages save, reload, select and remove', async () => {
+  const data={schema:1,revision:0,sizes:[]};
+  const ui=await windowFixture(data);
+  for(const [value,width,height] of [['85,54',85,54],['54,85',54,85]]){
+    ui.get('page-size').value=value;ui.get('page-size').onchange();
+    assert.equal(ui.get('page-width').value,width);
+    assert.equal(ui.get('page-height').value,height);
+    assert.equal(ui.get('page-width').readOnly,true);
+  }
+  ui.get('page-size').value='custom';ui.get('page-size').onchange();
+  ui.get('page-width').value=86.5;ui.get('page-height').value=55.2;
+  ui.get('page-name').value='My NFC cards';
+  await ui.get('page-save').onclick();
+  assert.equal(data.sizes.length,1);
+  assert.equal(ui.get('page-size').value,'page-test');
+  assert.equal(ui.get('page-remove').disabled,false);
+  assert.equal(ui.get('page-width').readOnly,true);
+  const reopened=await windowFixture(data);
+  reopened.get('page-size').value='page-test';reopened.get('page-size').onchange();
+  assert.equal(reopened.get('page-width').value,86.5);
+  assert.equal(reopened.get('page-height').value,55.2);
+  await reopened.get('page-remove').onclick();
+  assert.equal(reopened.get('page-size').value,'custom');
+  assert.equal(reopened.get('page-width').value,86.5);
+  assert.equal(reopened.get('page-width').readOnly,false);
+  assert.equal(data.sizes.length,0);
+  assert.equal(reopened.loads.length,0,'saving stock must not load or move a drawing');
+});
+
+test('saved pages exceeding a smaller bed are disabled but retained; controls freeze for recovery', async () => {
+  const ui=await windowFixture({schema:1,revision:1,sizes:[{id:'page-large',name:'Large',width:300,height:200}]});
+  assert.equal(ui.get('page-size').options.find(o=>o.value==='page-large').disabled,true);
+  ui.get('page-size').value='custom';ui.get('page-size').onchange();
+  Object.assign(ui.state,{busy:false,saved_plot:true});await ui.poll();
+  for(const id of ['page-size','page-name','page-save','page-remove'])assert.equal(ui.get(id).disabled,true);
 });

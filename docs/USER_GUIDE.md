@@ -485,12 +485,26 @@ pen height or machine settings automatically.
 ## Page sizes
 
 Choose **Page size** for A3, A4, A5, A6, **Postcard (148 × 105 mm, landscape)**,
-C5/C6 or DL envelopes. Only presets fitting the active profile's bed are
+C5/C6 or DL envelopes, or **Business card / NFC (85 × 54 mm)** in landscape
+or portrait (54 × 85 mm). Only presets fitting the active profile's bed are
 available. **Custom** enables width and height in millimetres within that bed
 (210 × 297 mm for the supplied T-A4). Position the sheet at the top-left home
 position. The preview and SVG fitting use the selected sheet; margins must be
 less than half its shorter side. Envelope presets use the narrow edge across
 the bed. A3 requires a suitably sized custom profile.
+
+To reuse custom stock, choose **Custom**, enter its width and height, fill in
+**Custom page name**, then choose **Save page size**. The named size appears in
+the Page size menu and remains available after restarting the app. Dimensions
+are locked when selecting a saved size; choose Custom to enter another size.
+**Remove saved size** removes only that menu entry, keeping the current
+dimensions and drawing. Names must be unique. Saved sizes larger than a newly
+selected plotter's bed remain saved but cannot be selected for that machine.
+
+For an SVG already designed at 85 × 54 mm, choose **Keep original size and
+position** for a 1:1 plot. If using Fit drawing to page on a business card,
+reduce the default margin to suit the card, for example 4 mm. Use a fixed
+carrier sheet to position small plastic cards consistently.
 
 ### Positioning paper, envelopes and postcards
 
@@ -665,6 +679,7 @@ back up `logs/` instead. Relevant files include:
 | --- | --- |
 | `catalogue.json` | Pens, inks, themes and availability |
 | `plotter-profiles.json` | Custom machines and selected profile |
+| `page-sizes.json` | Named custom page sizes |
 | `postcard.json` | The saved postcard message, address and layout |
 | `fonts.json` | Imported fonts and plotting contours |
 | `plotter-state.json` and `plotter-job.json` | Recovery state and its drawing; keep together |
