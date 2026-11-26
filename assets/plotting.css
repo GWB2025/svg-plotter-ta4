@@ -184,3 +184,5 @@ input[type=color] { width:54px; height:42px; padding:3px; border:1px solid #bdc9
 .profile-fields input,.profile-fields select {width:100%;min-width:0;box-sizing:border-box}
 .profile-dialog fieldset {border:1px solid #b6c8bd;border-radius:8px;margin:1.2rem 0;padding:1rem}
 @media(max-width:600px){.profile-fields{grid-template-columns:1fr}.profile-dialog{padding:1rem}}
+
+.guide-actions + .guide-actions { margin-top: 10px; }

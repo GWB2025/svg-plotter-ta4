@@ -2,7 +2,7 @@
 
 An SVG plotting app maintained by Gordon Brindle, with saved profiles for different makes and models. The supplied Writing Robot T-A4 profile remains the default.
 
-Current app version: **1.8.1 pre-release**. A standard macOS `.pkg` installer
+Version **1.9.0** adds pen jogging and a drawing home for stock placed anywhere on the bed. See [Drawing home](docs/USER_GUIDE.md#drawing-home). A standard macOS `.pkg` installer
 now places the existing Apple silicon app in Applications and preserves saved
 settings. See [installation](#install-the-mac-application-recommended).
 
@@ -154,7 +154,7 @@ Opening the app does not connect to USB or start movement. Select the device, co
 - Colour passes with a parked, confirmed pen change between colours.
 - Editable pen and ink stock, measured RGB/HEX colours and catalogue backups.
 - 53 supplied pens and 15 supplied theme adaptations, plus personal entries.
-- A3/A4/A5/A6, postcards, envelopes and custom sizes within the selected bed.
+- A3/A4/A5/A6, postcards, envelopes, 85 × 54 mm NFC/business cards (both orientations), and named custom sizes saved for reuse within the selected bed.
 - Exact-size stock positioning guides and labelled pen colour swatch sheets.
 - Postcard message/address layout and private TrueType font import.
 - Text-file and ASCII-art plotting with bundled/imported fonts, point sizes and fixed columns.

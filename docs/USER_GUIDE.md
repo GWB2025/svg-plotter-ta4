@@ -485,12 +485,26 @@ pen height or machine settings automatically.
 ## Page sizes
 
 Choose **Page size** for A3, A4, A5, A6, **Postcard (148 × 105 mm, landscape)**,
-C5/C6 or DL envelopes. Only presets fitting the active profile's bed are
+C5/C6 or DL envelopes, or **Business card / NFC (85 × 54 mm)** in landscape
+or portrait (54 × 85 mm). Only presets fitting the active profile's bed are
 available. **Custom** enables width and height in millimetres within that bed
 (210 × 297 mm for the supplied T-A4). Position the sheet at the top-left home
 position. The preview and SVG fitting use the selected sheet; margins must be
 less than half its shorter side. Envelope presets use the narrow edge across
 the bed. A3 requires a suitably sized custom profile.
+
+To reuse custom stock, choose **Custom**, enter its width and height, fill in
+**Custom page name**, then choose **Save page size**. The named size appears in
+the Page size menu and remains available after restarting the app. Dimensions
+are locked when selecting a saved size; choose Custom to enter another size.
+**Remove saved size** removes only that menu entry, keeping the current
+dimensions and drawing. Names must be unique. Saved sizes larger than a newly
+selected plotter's bed remain saved but cannot be selected for that machine.
+
+For an SVG already designed at 85 × 54 mm, choose **Keep original size and
+position** for a 1:1 plot. If using Fit drawing to page on a business card,
+reduce the default margin to suit the card, for example 4 mm. Use a fixed
+carrier sheet to position small plastic cards consistently.
 
 ### Positioning paper, envelopes and postcards
 
@@ -665,6 +679,7 @@ back up `logs/` instead. Relevant files include:
 | --- | --- |
 | `catalogue.json` | Pens, inks, themes and availability |
 | `plotter-profiles.json` | Custom machines and selected profile |
+| `page-sizes.json` | Named custom page sizes |
 | `postcard.json` | The saved postcard message, address and layout |
 | `fonts.json` | Imported fonts and plotting contours |
 | `plotter-state.json` and `plotter-job.json` | Recovery state and its drawing; keep together |
@@ -747,3 +762,14 @@ with their links intact. Older version-1 pen/theme backups still import. Saving
 with 1.5.0 upgrades the catalogue to format version 2; older app versions cannot
 read that format. Retain an old-format backup if you plan to downgrade. Reading
 an existing catalogue alone does not rewrite it.
+
+## Drawing home
+
+1. Connect the plotter and choose **Home machine** with the homing path clear. Secure the card anywhere within the bed.
+2. In **Drawing home**, jog the raised pen above the card’s top-left corner. Use the 50 or 10 mm steps for travel, then 1 or 0.1 mm to align the tip. Use the app’s jog buttons so the controller can track the pen.
+3. Choose **Set drawing home here**. The pen stays still and its drawing coordinates become X0 Y0. The panel shows the corner’s distance right and down from machine home.
+4. Select the stock’s **Page size**, such as **Business card · 85 × 55 mm**. Choose **Keep original size and position** for a Perlin Atelier SVG designed at that size. Confirm readiness and start.
+
+**Return to drawing home** brings the raised pen back to the registered corner. Pauses, pen changes and the end of the plot also park there. **Home machine** restores the physical top-left origin. A normal disconnect clears the registration. An interrupted job retains its own origin for recovery if the stock is still fixed in place.
+
+The preview and exported SVG or G-code use page coordinates. SVG Plotter applies the placement when sending to the machine. It checks the selected sheet and all drawing and travel moves against the physical bed.

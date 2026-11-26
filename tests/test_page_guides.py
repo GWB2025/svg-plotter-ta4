@@ -13,7 +13,7 @@ class PageGuideTests(unittest.TestCase):
             const guides = require('./assets/page-guides.js');
             const svg = require('./assets/svg-import.js');
             console.log(JSON.stringify([[210,297],[148,210],[105,148],
-              [148,105],[114,162],[110,220],[162,229],[123.4,176.8]]
+              [148,105],[85,54],[54,85],[114,162],[110,220],[162,229],[123.4,176.8]]
               .map(([width,height]) => {
                 const guide = guides.create({width,height});
                 return {width,height,text:svg.makeColourGcode(

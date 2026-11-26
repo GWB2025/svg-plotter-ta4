@@ -10,6 +10,7 @@ from app_info import VERSION
 from postcard import PostcardDraft
 from font_library import FontLibrary
 from materials import MaterialsGuide
+from page_sizes import PageSizeStore
 
 ROOT = Path(__file__).resolve().parent
 
@@ -25,6 +26,7 @@ def create_plotter_app(manager=None, port=8769):
     postcard = PostcardDraft(plotter.folder, fonts)
     app.extensions['fonts'] = fonts
     app.extensions['postcard'] = postcard
+    page_sizes = PageSizeStore(plotter.folder)
     materials = MaterialsGuide(ROOT / 'assets/materials-guide.json')
     hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
 
@@ -76,7 +78,7 @@ def create_plotter_app(manager=None, port=8769):
             'opentype.min.js', 'ttf-fonts.js', 'font-library-client.js',
             'pen-swatches.js', 'swatch-editor.js',
             'materials-guide.js', 'ink-stock.js',
-            'text-import.js', 'text-editor.js', 'plotter-profiles.js',
+            'text-import.js', 'text-editor.js', 'plotter-profiles.js', 'page-sizes.js',
         }:
             return '', 404
         return send_from_directory(ROOT/'assets', name)
@@ -113,6 +115,27 @@ def create_plotter_app(manager=None, port=8769):
             return jsonify(plotter.change_profile(data.get('action'),
                                                    data.get('item'),
                                                    data.get('revision')))
+        except (ValueError, OSError) as error:
+            return jsonify(error=str(error)), 409
+
+    @app.route('/api/page-sizes', methods=['GET', 'POST'])
+    def saved_page_sizes():
+        try:
+            if request.method == 'GET':
+                return jsonify(page_sizes.snapshot())
+            if request.content_length and request.content_length > 4096:
+                return jsonify(error='The page size request is too large.'), 413
+            data = request.get_json()
+            if not isinstance(data, dict):
+                raise ValueError('Choose a page size action.')
+            with plotter.mutex:
+                if data.get('action') == 'save':
+                    size = page_sizes.validate(data.get('item'))
+                    profile = plotter.profile.data
+                    if size['width'] > profile['width'] or size['height'] > profile['height']:
+                        raise ValueError('Page dimensions must fit the selected plotter bed.')
+                return jsonify(page_sizes.change(data.get('action'), data.get('item'),
+                                                  data.get('revision')))
         except (ValueError, OSError) as error:
             return jsonify(error=str(error)), 409
 

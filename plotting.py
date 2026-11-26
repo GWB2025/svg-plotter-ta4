@@ -15,12 +15,13 @@ from pathlib import Path
 from pens import PenCollection
 from catalogue import Catalogue
 from recovery import RecoveryPlanner
+from drawing_home import DrawingHome
 from plotter_profiles import PlotterProfile, ProfileStore
 
 PENS = PenCollection()
 
 MAX_BYTES = 32 * 1024 * 1024
-ACTIVE = {'connecting', 'homing', 'plotting', 'pausing', 'paused', 'reconnecting', 'finishing', 'cancelling', 'pen_change', 'resuming', 'rehome', 'recovery_pen'}
+ACTIVE = {'connecting', 'homing', 'positioning', 'plotting', 'pausing', 'paused', 'reconnecting', 'finishing', 'cancelling', 'pen_change', 'resuming', 'rehome', 'recovery_pen'}
 MOVE = re.compile(r'G90 G1 (Z(-?\d+(?:\.\d+)?)|X(-?\d+(?:\.\d+)?) Y(-?\d+(?:\.\d+)?)) F(\d+(?:\.\d+)?)')
 
 
@@ -113,6 +114,7 @@ def parse_job(text, name='drawing.gcode', pens=None, profile=None):
     bounds = [min(p[0] for p in ink), min(p[1] for p in ink), max(p[0] for p in ink), max(p[1] for p in ink)] if ink else None
     return dict(id=str(uuid.uuid4()), name=Path(str(name)).name[:120], commands=commands,
                 endpoints=points, times=times, paths=paths, travel=travel, bounds=bounds,
+                travel_size=[max(abs(point[i]) for point in points) for i in (0, 1)],
                 seconds=seconds, draw_mm=drawn, travel_mm=moved,
                 pen_changes=pen_changes, path_colours=path_colours, profile=profile.snapshot(),
                 pen_snapshot=[copy.deepcopy(pens.get(pen_id)) for pen_id in
@@ -206,6 +208,7 @@ class Plotter:
         self.reset_seen = self.uncertain_write = False
         self.wco = None
         self.controller = None
+        self.drawing_home = DrawingHome()
         self.accepted = self.pending = -1
         self.started = None
         self.last_save = 0
@@ -237,6 +240,8 @@ class Plotter:
                       if p['command'] in self.confirmed_pens]
             result['recovery_pen'] = passes[-1]['pen_label'] if passes else None
             result['controller'] = copy.deepcopy(self.controller)
+            result['drawing_home'] = self.profile.page_point(
+                self.drawing_home.x, self.drawing_home.y)
             point = self.rehome_point()
             result['rehome_available'] = point is not None
             result['rehome_plan'] = (RecoveryPlanner(self.job).describe(point)
@@ -296,6 +301,7 @@ class Plotter:
                 self._saved_job_id = self.job['id']
         state['recovery'] = dict(
             active=self.recovery_active, identity=self.identity,
+            drawing_home=[self.drawing_home.x, self.drawing_home.y],
             accepted=self.accepted, pending=self.pending,
             uncertain_write=self.uncertain_write, reset_seen=self.reset_seen,
             confirmed_pens=sorted(self.confirmed_pens),
@@ -321,6 +327,8 @@ class Plotter:
                     else self.catalogue.collection())
             profile = PlotterProfile(source.get('profile', PlotterProfile.DEFAULT))
             job = parse_job(source['text'], source['name'], pens, profile)
+            origin = DrawingHome.at(saved.get('drawing_home', [0, 0]), profile)
+            origin.check_size(job['travel_size'], profile)
             if (job['sha256'] != source['sha256']
                     or job['sha256'] != old['sha256']
                     or source['id'] != saved['job_id']):
@@ -350,6 +358,7 @@ class Plotter:
                     if point['next_index'] > accepted + 1:
                         raise ValueError('Checkpoint exceeds recorded progress.')
                 setattr(self, attribute, point)
+            self.drawing_home = origin
             self.recovery_active = True
             self._saved_job_id = job['id']
             self.data.update(
@@ -481,7 +490,11 @@ class Plotter:
         if self.port_lock:
             self.port_lock.close()
             self.port_lock = None
-        with self.mutex: self.data.update(connected=False, homed=False)
+        with self.mutex:
+            self.data.update(connected=False, homed=False)
+            if not self.recovery_active:
+                self.drawing_home = DrawingHome()
+                self.controller = None
 
     def acquire(self):
         self.port_lock = self.lock_path.open('a')
@@ -516,7 +529,9 @@ class Plotter:
             if pos:
                 values = tuple(map(float, pos.groups()))
                 if not all(map(math.isfinite, values)): raise ValueError('Invalid controller position.')
-                self.controller = dict(state=line[1:].split('|')[0], position=values, offset=self.wco)
+                self.controller = dict(state=line[1:].split('|')[0],
+                                       position=self.drawing_home.local(values),
+                                       machine_position=values, offset=self.wco)
         return line
 
     def status(self):
@@ -528,8 +543,14 @@ class Plotter:
                 return self.controller
         raise LinkError('The plotter is not reporting its position.')
 
-    def normal(self, command, timeout=30, controls=True, job_command=False):
+    def normal(self, command, timeout=30, controls=True, job_command=False, machine_xy=False):
         if controls: self.controls()
+        if command.startswith('G90 G1 X') and not machine_xy and (self.drawing_home.x or self.drawing_home.y):
+            move = MOVE.fullmatch(command)
+            x, y = self.drawing_home.machine(float(move[3]), float(move[4]))
+            if not self.profile.contains(x, y):
+                raise ValueError('Requested movement extends beyond the bed.')
+            command = f'G90 G1 X{x:.12g} Y{y:.12g} F{move[5]}'
         target = self.acks+1
         if job_command:
             self.pending = self.accepted + 1
@@ -658,9 +679,45 @@ class Plotter:
         self.wait_idle(controls=False, abort=allow_cancel)
         self.normal(self.profile.lift(), controls=allow_cancel)
         status = self.wait_idle(controls=False, abort=allow_cancel)
-        self.check_home(status)
+        self.check_home(dict(status, position=status['machine_position']))
+        if not allow_cancel:
+            self.drawing_home = DrawingHome()
+            self.controller = dict(status, position=status['machine_position'])
         self.reset_seen = False
         self.update('ready', 'Homed at the top-left with the pen raised.', homed=True)
+
+    def position_pen(self, action, direction=None, step=None):
+        """Register a stationary pen or make a bounded, raised-pen setup move."""
+        self.wco = None
+        if self.status()['state'] != 'Idle':
+            raise ValueError('The plotter must be idle to position the pen.')
+        state = self.wait_idle(controls=False)
+        raw = state['machine_position']
+        self.check_position(state, (*state['position'][:2], self.profile.data['pen_up']))
+        self.check_modes(controls=False)
+        if not self.profile.contains(*raw[:2]):
+            raise ValueError('Reported pen position is outside the bed.')
+        if action == 'set-home':
+            with self.mutex:
+                self.drawing_home = DrawingHome.at(raw[:2], self.profile)
+                self.controller = dict(state, position=self.drawing_home.local(raw))
+            self.update('ready', 'Drawing home set at the current pen position.')
+            return
+        if action == 'jog':
+            dx, dy = {'left': (-1, 0), 'right': (1, 0),
+                      'up': (0, -1), 'down': (0, 1)}[direction]
+            dx, dy = self.profile.page_point(dx * step, dy * step)
+            target = (round(raw[0] + dx, 6), round(raw[1] + dy, 6))
+        else:
+            target = (self.drawing_home.x, self.drawing_home.y)
+        if not self.profile.contains(*target):
+            self.update('ready', 'Jog would leave the plotter bed. Choose a smaller step.')
+            return
+        self.normal(self.profile.move(*target), controls=False, machine_xy=True)
+        stopped = self.wait_idle(controls=False)
+        expected = self.drawing_home.local((*target, self.profile.data['pen_up']))
+        self.check_position(stopped, expected)
+        self.update('ready', 'Pen positioned.' if action == 'jog' else 'Pen returned to drawing home.')
 
     def check_home(self, state):
         if state['state'] != 'Idle' or state['offset'] is None or any(abs(v) > .01 for v in state['position'][:2]+tuple(state['offset'])) or abs(state['position'][2]-self.profile.data['pen_up']) > .02:
@@ -694,6 +751,7 @@ class Plotter:
         if not self.job or self.job['id'] != job_id: raise ValueError('Preview the current file before starting.')
         if ready is not True: raise ValueError('Confirm the paper and plotter are ready.')
         if not self.s or (not self.data['homed'] and not external_home): raise ValueError('Connect and Home the plotter first.')
+        self.drawing_home.check_size(self.job['travel_size'], self.profile)
         self.wco = None
         state = self.wait_idle()
         self.check_modes()
@@ -904,6 +962,8 @@ class Plotter:
         self.started = None
         self.recovery_active = False
         self.pause_return = None
+        self.drawing_home = DrawingHome()
+        self.controller = None
         self.update('cancelled', 'Drawing cancelled. Check the pen and use Home before a new run.', homed=False, pending_pen=None)
 
     def action(self, name, payload):
@@ -965,10 +1025,23 @@ class Plotter:
                 if self.recovery_active:
                     raise ValueError('Homing would invalidate the saved plot. Resume or discard it first.')
                 self.launch('homing', self.home)
+            elif name in ('jog', 'set-home', 'return-home'):
+                if not self.s or not self.data['homed'] or self.recovery_active:
+                    raise ValueError('Connect and home the idle machine before positioning the pen.')
+                step, direction = payload.get('step'), payload.get('direction')
+                if name == 'jog' and (type(step) not in (float, int) or step not in (0.1, 1, 10, 50)
+                                      or direction not in ('left', 'right', 'up', 'down')):
+                    raise ValueError('Choose a jog direction and an available step in millimetres.')
+                self.launch('positioning', self.position_pen, name, direction, step)
             elif name == 'start':
                 if not self.s or not self.data['homed']: raise ValueError('Connect and Home the plotter first.')
                 if payload.get('ready') is not True: raise ValueError('Confirm the paper and plotter are ready.')
                 if not self.job or payload.get('job_id') != self.job['id']: raise ValueError('Preview the current file before starting.')
+                self.drawing_home.check_size(self.job['travel_size'], self.profile)
+                if 'page' in payload:
+                    self.drawing_home.check_size(payload['page'], self.profile)
+                if self.controller and any(abs(v) > .01 for v in self.controller['position'][:2]):
+                    raise ValueError('Set drawing home here or return to drawing home before starting.')
                 self.launch('plotting', self.start, payload['job_id'], True)
             elif name == 'disconnect':
                 if self.thread and self.thread.is_alive(): raise ValueError('Finish or cancel the drawing before disconnecting.')
