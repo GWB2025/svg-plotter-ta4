@@ -68,8 +68,11 @@ const GlyphPlot = (() => {
     const { width, height, margin, spacing, pen, glyph, contrast, highlight } = settings;
     const scale = Math.min((width-2*margin) / image.width, (height-2*margin) / image.height);
     const frame = { width: image.width*scale, height: image.height*scale };
-    frame.x = (width-frame.width)/2;
-    frame.y = (height-frame.height)/2;
+    const centredX = (width-frame.width)/2, centredY = (height-frame.height)/2;
+    const offsetX = clamp(settings.offsetX ?? 0, -centredX, centredX);
+    const offsetY = clamp(settings.offsetY ?? 0, -centredY, centredY);
+    frame.x = centredX + offsetX;
+    frame.y = centredY + offsetY;
     const cols = Math.max(1, Math.floor(frame.width/spacing + 1e-9));
     const rows = Math.max(1, Math.floor(frame.height/spacing + 1e-9));
     const cellW = frame.width/cols, cellH = frame.height/rows;
@@ -100,7 +103,7 @@ const GlyphPlot = (() => {
       }
     }
     const limitReason = importPoints > 250000 ? 'Increase the grid spacing to fit the T-A4 importer’s point limit.' : '';
-    return { width, height, frame, marks, shape, pen, cols, rows, lengthMm, importPoints, limitReason };
+    return { width, height, frame, offsetX, offsetY, marks, shape, pen, cols, rows, lengthMm, importPoints, limitReason };
   }
 
   function exportSvg(plot) {

@@ -64,3 +64,47 @@ test('dense exports report the imported sampling budget and file size', () => {
   assert.ok(p.importPoints > 250000);
   assert.match(p.limitReason, /spacing/i);
 });
+
+test('millimetre offsets translate the source frame, glyphs and exported vertices together', () => {
+  const image = source([[0,80],[125,200]]);
+  const centred = makePlot(image, base);
+  const moved = makePlot(image, {...base, offsetX: -1.25, offsetY: 0.75});
+  assert.equal(moved.frame.x, centred.frame.x - 1.25);
+  assert.equal(moved.frame.y, centred.frame.y + 0.75);
+  assert.deepEqual(moved.marks, centred.marks.map(m => ({...m, x: m.x - 1.25, y: m.y + 0.75})));
+  assert.equal(moved.lengthMm, centred.lengthMm);
+  const coordinates = p => [...exportSvg(p).matchAll(/(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/g)]
+    .map(m => [Number(m[1]), Number(m[2])]);
+  const original = coordinates(centred);
+  const actual = coordinates(moved);
+  assert.ok(original.length > 0);
+  assert.equal(actual.length, original.length);
+  actual.forEach(([x,y], i) => {
+    assert.ok(Math.abs(x-original[i][0]+1.25) < 0.011);
+    assert.ok(Math.abs(y-original[i][1]-0.75) < 0.011);
+  });
+});
+
+test('large nudges stop the complete source frame at each edge of the paper', () => {
+  const image = source([[0, 0]]);
+  for (const direction of [-1, 1]) {
+    const p = makePlot(image, {...base, offsetX: direction*100, offsetY: direction*100});
+    assert.equal(p.frame.x, direction < 0 ? 0 : p.width - p.frame.width);
+    assert.equal(p.frame.y, direction < 0 ? 0 : p.height - p.frame.height);
+    assert.equal(p.offsetX, p.frame.x - (p.width-p.frame.width)/2);
+    assert.equal(p.offsetY, p.frame.y - (p.height-p.frame.height)/2);
+  }
+});
+
+test('centring one axis preserves the other and centring both restores the original export', () => {
+  const image = source([[0,20],[40,80]]);
+  const original = makePlot(image, base);
+  const moved = makePlot(image, {...base, offsetX: 1.5, offsetY: -1.25});
+  const h = makePlot(image, {...base, offsetX: 0, offsetY: moved.offsetY});
+  const v = makePlot(image, {...base, offsetX: moved.offsetX, offsetY: 0});
+  assert.equal(h.frame.x, original.frame.x);
+  assert.equal(h.frame.y, moved.frame.y);
+  assert.equal(v.frame.x, moved.frame.x);
+  assert.equal(v.frame.y, original.frame.y);
+  assert.equal(exportSvg(makePlot(image, {...base, offsetX:0, offsetY:0})), exportSvg(original));
+});

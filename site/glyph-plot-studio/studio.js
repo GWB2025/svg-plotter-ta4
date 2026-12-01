@@ -6,6 +6,7 @@ const rangeNames = ['spacing','contrast','highlight'];
 let source = null, photo = null, sourceTitle = '', glyph = 'e', previewMode = 'plot';
 let plot = null, svg = '', zoom = 1, generation = 0, nextFrame = 0, transient = '';
 let loading = false;
+let offsetX = 0, offsetY = 0;
 const fmt = new Intl.NumberFormat('en-GB');
 
 function feedback(message = '', warning = false) {
@@ -19,7 +20,13 @@ function refresh() {
   const [width,height] = GlyphPlot.paperSize($('paper').value, $('orientation').value);
   plot = GlyphPlot.makePlot(source, {width, height, margin: +$('margin').value,
     spacing: +$('spacing').value, contrast: +$('contrast').value, highlight: +$('highlight').value/100,
-    glyph, pen: +$('pen').value, autoLevels: $('auto').checked});
+    glyph, pen: +$('pen').value, autoLevels: $('auto').checked, offsetX, offsetY});
+  offsetX = plot.offsetX;
+  offsetY = plot.offsetY;
+  const position = [];
+  if (Math.abs(offsetX) >= 0.005) position.push(fmt.format(Math.abs(offsetX).toFixed(2))+' mm '+(offsetX < 0 ? 'left' : 'right'));
+  if (Math.abs(offsetY) >= 0.005) position.push(fmt.format(Math.abs(offsetY).toFixed(2))+' mm '+(offsetY < 0 ? 'up' : 'down'));
+  $('offsetReadout').textContent = position.length ? position.join(' · ') : 'Centred on page';
   const empty = !plot.marks.length;
   svg = empty || plot.limitReason ? '' : GlyphPlot.exportSvg(plot);
   const tooBig = svg.length >= 8*1024*1024;
@@ -37,6 +44,8 @@ function refresh() {
 
 function redraw() {
   transient = '';
+  $('placementStatus').textContent = '';
+  $('resetStatus').textContent = '';
   $('spacingVal').value = Number($('spacing').value).toFixed(1)+' mm';
   $('contrastVal').value = Number($('contrast').value).toFixed(2)+'×';
   $('highlightVal').value = $('highlight').value+'%';
@@ -101,10 +110,13 @@ async function loadImage(url, name, sample) {
     const analysed = GlyphPlot.analyseImage(buffer.width,buffer.height,pixels.data);
     const thumb = buffer.toDataURL('image/png');
     source = analysed; photo = buffer; sourceTitle = name; zoom = 1;
+    offsetX = offsetY = 0;
+    $('placementStatus').textContent = '';
+    $('resetStatus').textContent = '';
     $('thumb').src = thumb;
     $('sourceName').textContent = name;
     $('sourceInfo').textContent = (sample ? 'Sample · ' : '')+image.naturalWidth+' × '+image.naturalHeight+' px';
-    $('restore').hidden = sample;
+    $('restoreRow').hidden = sample;
     transient = sample ? '' : 'Image loaded.';
     loading = false;
     refresh();
@@ -127,7 +139,81 @@ function readFile(file) {
   loadImage(URL.createObjectURL(file), file.name, false);
 }
 
-$('method').onclick = () => $('about').showModal();
+$('method').onclick = () => $('methodDialog').showModal();
+$('aboutButton').onclick = () => $('aboutDialog').showModal();
+$('resetSliders').onclick = () => {
+  for (const id of rangeNames) $(id).value = $(id).defaultValue;
+  redraw();
+  $('resetStatus').textContent = 'Sliders reset to their defaults.';
+};
+
+function setPosition(x, y, message) {
+  if (!source || loading) return;
+  if (nextFrame) cancelAnimationFrame(nextFrame);
+  offsetX = x;
+  offsetY = y;
+  transient = '';
+  refresh();
+  const limited = Math.abs(x-offsetX) > 1e-8 || Math.abs(y-offsetY) > 1e-8;
+  $('placementStatus').textContent = limited ? 'Paper edge reached.' : message;
+}
+
+$('centrePage').onclick = () => setPosition(0, 0, 'Centred on both axes.');
+$('centreX').onclick = () => setPosition(0, offsetY, 'Centred horizontally.');
+$('centreY').onclick = () => setPosition(offsetX, 0, 'Centred vertically.');
+const directions = {up: [0,-1], down: [0,1], left: [-1,0], right: [1,0]};
+for (const button of document.querySelectorAll('[data-move]')) {
+  button.onclick = () => {
+    const step = $('nudgeStep');
+    if (!step.reportValidity()) return;
+    const distance = step.valueAsNumber, direction = button.dataset.move;
+    const [dx,dy] = directions[direction];
+    setPosition(offsetX+dx*distance, offsetY+dy*distance, 'Moved '+fmt.format(distance)+' mm '+direction+'.');
+  };
+}
+
+const tip = $('widgetTip');
+let tipButton = null;
+function closeTip() {
+  if (!tipButton) return;
+  tipButton.setAttribute('aria-expanded','false');
+  tipButton.removeAttribute('aria-describedby');
+  tip.hidden = true;
+  tipButton = null;
+}
+
+function placeTip() {
+  if (!tipButton) return;
+  const rect = tipButton.getBoundingClientRect();
+  const pad = 8;
+  if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
+    closeTip();
+    return;
+  }
+  const left = Math.min(rect.left, document.documentElement.clientWidth-tip.offsetWidth-pad);
+  const below = rect.bottom+pad;
+  const top = below+tip.offsetHeight <= window.innerHeight-pad ? below : rect.top-tip.offsetHeight-pad;
+  tip.style.left = Math.max(pad,left)+'px';
+  tip.style.top = Math.max(pad,top)+'px';
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-tip]');
+  if (tip.contains(event.target)) return;
+  const wasOpen = button === tipButton;
+  closeTip();
+  if (!button || wasOpen) return;
+  tipButton = button;
+  tip.textContent = button.dataset.tip;
+  tip.hidden = false;
+  button.setAttribute('aria-expanded','true');
+  button.setAttribute('aria-describedby','widgetTip');
+  placeTip();
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') closeTip(); });
+document.addEventListener('focusin', event => { if (tipButton && event.target !== tipButton) closeTip(); });
+window.addEventListener('resize', placeTip);
+window.addEventListener('scroll', placeTip, true);
 $('choose').onclick = () => $('file').click();
 $('file').onchange = event => { readFile(event.target.files[0]); event.target.value = ''; };
 $('restore').onclick = () => loadImage(samplePhoto,'Chelsea the cat',true);

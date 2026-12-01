@@ -8,8 +8,12 @@ A static image-to-SVG app inspired by [Andrew Sink’s single-letter plotter dem
 
 1. Choose an image or drop a JPEG, PNG or WebP onto the preview. The included cat photograph works immediately. Images are processed entirely on the device.
 2. Start with the lowercase **e**. Grid spacing controls detail and pen lifts. Increase contrast for stronger light and dark areas. Increase the highlight setting to leave more bare paper. Compare the source and the plot, or zoom in to inspect the letters.
+   Use **Reset sliders** to recall 1.5 mm spacing, 1.35× contrast and 8% blank highlights.
 3. Match the paper, orientation, margin and physical nib width. The picture is centred and fitted without cropping or stretching. Spacing is a target in millimetres. Complete cells are distributed over the fitted frame.
-4. Export the SVG and load it in SVG-Plotter at **Actual size**. Select the same stock size and orientation. Each glyph is a separate pen-down subpath. Alternate rows run in opposite directions. Stroke width previews the selected pen. The plotter uses the real nib that is fitted.
+4. Under **Image position**, enter a nudge step in millimetres and choose a direction. The image stops when its frame reaches the edge of the sheet. **On page** restores both axes to the centre. **Horizontal** and **Vertical** centre one axis at a time. The offset readout measures from the centred position.
+5. Export the SVG and load it in SVG-Plotter at **Actual size**. Select the same stock size and orientation. Each glyph is a separate pen-down subpath. Alternate rows run in opposite directions. Stroke width previews the selected pen. The plotter uses the real nib that is fitted.
+
+Click a circled **?** beside a control for a brief explanation. Click it again, click elsewhere or press Escape to dismiss it. **Method** explains the drawing technique and **About** gives credits and project links.
 
 The T-A4 import check estimates the importer’s resampled points with a small allowance for rounding. Increase grid spacing if a design exceeds its 250,000-point limit or the SVG reaches 8 MiB. The pen-down distance excludes pen-up travel and lifting time.
 

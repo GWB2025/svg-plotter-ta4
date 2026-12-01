@@ -8,3 +8,43 @@ dialog{width:min(510px,calc(100vw - 32px));padding:28px;border:1px solid var(--r
 @media(min-width:900px){.preview{position:sticky;top:15px}}
 @media(max-width:800px){.workbench{grid-template-columns:minmax(0,1fr) 265px;gap:12px}.block{padding:15px}.stage{height:clamp(280px,45vw,490px)}.shell{padding-inline:16px}}
 @media(max-width:650px){.workbench{grid-template-columns:1fr}.mast-inner{min-height:64px}.head-actions{gap:9px}.primary{padding:8px 10px}.quiet{font-size:0;gap:0;min-width:28px}.intro{margin:20px 0 16px}.intro p{font-size:.91rem}.stage{height:clamp(265px,73vw,460px)}.stats{padding-block:12px}.block{padding:18px}.preview-bar{padding:9px 14px}}
+
+/* Shared labels and tap targets for contextual help. */
+.with-help, .field-title { display:flex; align-items:center; gap:5px }
+.field-title { min-height:28px; font-size:.89rem }
+.help {
+  width:28px; height:28px; flex:0 0 28px; padding:0;
+  display:inline-grid; place-items:center; position:relative;
+  color:#42617b; font:650 13px/1 var(--mono); border-radius:50%;
+}
+.help::before { content:""; position:absolute; inset:5px; border:1.35px solid currentColor; border-radius:50% }
+.help:hover, .help[aria-expanded="true"] { background:var(--pale); color:var(--blue) }
+#widgetTip {
+  position:fixed; z-index:10; width:max-content; max-width:min(300px,calc(100vw - 16px));
+  padding:10px 13px; border-radius:6px; background:var(--ink); color:#fff;
+  font-size:.88rem; line-height:1.45; box-shadow:0 4px 14px #19304430;
+}
+.reset-row { margin-top:12px }
+.inline-status, .position-status { font-size:.83rem; color:var(--blue) }
+.inline-status:not(:empty), .position-status:not(:empty) { margin-top:7px }
+.position-panel { padding:14px 19px 17px; border-top:1px solid var(--rule) }
+.position-heading { display:flex; align-items:baseline; justify-content:space-between; gap:5px 12px; flex-wrap:wrap }
+#offsetReadout { color:var(--blue); font:13px/1.5 var(--mono) }
+.position-controls { margin-top:7px; display:flex; flex-wrap:wrap; align-items:end; gap:9px 20px }
+.button-group { display:inline-flex; flex-wrap:wrap; gap:3px }
+.button-group button, .step-field { border:1px solid #b9c8d3; background:#f9fbfc; border-radius:5px; min-height:35px }
+.button-group button { padding:5px 9px; font-size:.87rem }
+.button-group button:hover { background:var(--pale); border-color:var(--blue) }
+.step-field { display:inline-flex; align-items:center; padding:0 7px 0 0; gap:3px; background:#fff }
+.step-field input { width:5em; padding:5px 3px 5px 8px; background:transparent; border:0; font-size:.93rem }
+.step-field span { color:var(--faint); font-size:.8rem }
+.twocol > div { min-width:0 }
+.twocol .field-title { gap:1px }
+.head-actions { gap:12px }
+.head-actions .with-help { gap:1px }
+@media(max-width:650px) {
+  .mast-inner { flex-wrap:wrap; padding-block:9px; gap:4px 12px }
+  .head-actions { flex-wrap:wrap; gap:4px 10px }
+  .head-actions .quiet { font-size:.88rem }
+  .position-panel { padding:12px 14px }
+}
