@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#203348">
+<title>Glyph Plot Studio</title>
+<link rel="stylesheet" href="studio.css">
+<script src="glyphs.js" defer></script><script src="plot.js" defer></script><script src="sample.js" defer></script><script src="studio.js" defer></script>
+</head>
+<body>
+<header class="mast"><div class="shell mast-inner">
+  <div class="brand"><span class="logo" aria-hidden="true">e</span><h1>Glyph Plot <em>Studio</em></h1></div>
+  <div class="head-actions"><button id="method" class="quiet"><span class="info-mark" aria-hidden="true">?</span> Method</button>
+  <button id="export" class="primary" disabled><span aria-hidden="true">↓</span> Export SVG</button></div>
+</div></header>
+<main class="shell">
+  <div class="intro"><h2>Drawing table</h2><p>Turn a photograph into a drawing made of single-line letters.</p></div>
+  <div class="workbench">
+    <section class="preview" aria-label="Drawing preview">
+      <div class="preview-bar"><h3>Preview</h3><div class="seg" aria-label="Preview mode">
+        <button id="plotMode" aria-pressed="true">Pen plot</button><button id="sourceMode" aria-pressed="false">Source</button>
+      </div></div>
+      <div id="stage" class="stage"><div id="sheet" class="sheet"><canvas id="drawing" aria-label="Preview of the glyph drawing"></canvas></div></div>
+      <div class="stage-tools"><span id="paperTag">A6 · 148 × 105 mm</span><div class="zoom-tools">
+        <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button><button id="fit" title="Fit paper to the preview">Fit</button><button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+      </div></div>
+      <div class="stats"><div><span>Glyphs</span><strong id="count">—</strong></div><div><span>Pen-down travel</span><strong id="length">—</strong></div><div><span>Grid</span><strong id="grid">—</strong></div></div>
+      <div id="notice" role="status" class="notice"></div>
+    </section>
+    <aside aria-label="Drawing settings">
+      <section class="block"><h3>Source image</h3>
+        <div class="source-card"><img id="thumb" alt="" width="57" height="48"><div><strong id="sourceName">Chelsea the cat</strong><small id="sourceInfo">Sample photograph</small></div></div>
+        <button id="choose" class="wide secondary"><span aria-hidden="true">＋</span> Choose image</button>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        <p class="hint">Drop a JPG, PNG or WebP onto the preview.</p>
+        <button id="restore" class="text-button" hidden>Restore sample photograph</button>
+      </section>
+      <section class="block"><h3>Glyph settings</h3>
+        <div class="field-label">Single-line letter</div>
+        <div id="letters" class="letters" role="group" aria-label="Single-line letter"><button data-letter="e" aria-label="Letter e" aria-pressed="true">e</button><button data-letter="s" aria-label="Letter s" aria-pressed="false">s</button><button data-letter="o" aria-label="Letter o" aria-pressed="false">o</button></div>
+        <div class="slide"><label for="spacing">Grid spacing</label><output for="spacing" id="spacingVal">1.5 mm</output><input id="spacing" type="range" min="0.9" max="4" step="0.1" value="1.5"></div>
+        <div class="slide"><label for="contrast">Contrast</label><output for="contrast" id="contrastVal">1.35×</output><input id="contrast" type="range" min="0.5" max="2.5" step="0.05" value="1.35"></div>
+        <div class="slide"><label for="highlight">Leave highlights blank</label><output for="highlight" id="highlightVal">8%</output><input id="highlight" type="range" min="0" max="40" value="8"></div>
+        <label class="check"><input type="checkbox" id="auto" checked> Auto tonal range</label>
+      </section>
+      <section class="block"><h3>Paper &amp; pen</h3>
+        <div class="twocol"><label>Paper size<select id="paper"><option value="a6">A6 postcard</option><option value="a5">A5</option><option value="a4">A4</option><option value="card">Business card</option></select></label>
+        <label>Orientation<select id="orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+        <label>Margin<select id="margin"><option value="3">3 mm</option><option value="6" selected>6 mm</option><option value="10">10 mm</option><option value="15">15 mm</option></select></label>
+        <label>Pen width<select id="pen"><option value="0.2">0.2 mm</option><option value="0.25" selected>0.25 mm</option><option value="0.3">0.3 mm</option><option value="0.45">0.45 mm</option><option value="0.5">0.5 mm</option><option value="0.7">0.7 mm</option></select></label></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<dialog id="about"><form method="dialog"><button class="close" aria-label="Close method">×</button></form><h2>The single-letter method</h2><p>Andrew Sink used a repeated lowercase <strong>e</strong> to draw a photograph. This studio samples the average brightness in each grid cell. Shadows get larger letters, midtones get smaller ones and the brightest areas stay as bare paper.</p>
+<h3>From preview to paper</h3><p>Set the paper size and your pen’s actual nib width. Zoom in to inspect the letters. Export the SVG and open it in SVG-Plotter at <strong>Actual size</strong> with matching paper and orientation. Each letter is a single pen stroke.</p>
+<p><strong>Grid spacing</strong> sets the distance between neighbouring letters. Increase it for a coarser, quicker plot. <strong>Auto tonal range</strong> stretches the middle 96% of image brightnesses across the available tones.</p>
+<p>Images are processed on your device. The sample photograph is Chelsea the cat by Stefan van der Walt (CC0). Letterforms come from the Hershey Sans single-stroke font.</p><a href="https://youtu.be/tOjvhArcpUw" target="_blank" rel="noopener">Watch Andrew Sink’s demonstration</a></dialog>
+<noscript>This drawing tool needs JavaScript to convert the image and export an SVG.</noscript>
+</body></html>
