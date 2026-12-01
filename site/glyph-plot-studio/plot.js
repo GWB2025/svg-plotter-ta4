@@ -4,6 +4,14 @@ const GlyphPlot = (() => {
   const rawLetters = typeof module === 'undefined' ? HersheyLetters : require('./glyphs.js');
   const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
   const mm = v => Number(v.toFixed(2));
+  const nibWidths = Object.freeze({ EF: 0.36, F: 0.46, M: 0.56, B: 0.675 });
+
+  function penWidth(selection, measured = '') {
+    const width = Object.hasOwn(nibWidths, selection)
+      ? Number(measured === '' ? nibWidths[selection] : measured)
+      : Number(selection);
+    return Number.isFinite(width) && width >= 0.01 ? width : null;
+  }
   const letters = {};
   for (const [key, points] of Object.entries(rawLetters)) {
     const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
@@ -125,6 +133,6 @@ const GlyphPlot = (() => {
     return lines.join('\n');
   }
 
-  return { analyseImage, cellMean, makePlot, exportSvg, paperSize };
+  return { analyseImage, cellMean, makePlot, exportSvg, paperSize, penWidth, nibWidths };
 })();
 if (typeof module !== 'undefined') module.exports = GlyphPlot;

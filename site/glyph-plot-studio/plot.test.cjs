@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { analyseImage, cellMean, makePlot, exportSvg, paperSize } = require('./plot.js');
+const { analyseImage, cellMean, makePlot, exportSvg, paperSize, penWidth } = require('./plot.js');
 
 function source(rows, alpha = 255) {
   const rgba = Uint8ClampedArray.from(rows.flatMap(row => row.flatMap(v => [v, v, v, alpha])));
@@ -107,4 +107,32 @@ test('centring one axis preserves the other and centring both restores the origi
   assert.equal(v.frame.x, moved.frame.x);
   assert.equal(v.frame.y, original.frame.y);
   assert.equal(exportSvg(makePlot(image, {...base, offsetX:0, offsetY:0})), exportSvg(original));
+});
+
+test('fountain-pen grades resolve to their nominal widths for preview and SVG', () => {
+  const grades = { EF: 0.36, F: 0.46, M: 0.56, B: 0.675 };
+  for (const [grade, nominal] of Object.entries(grades)) {
+    const pen = penWidth(grade);
+    assert.equal(pen, nominal);
+    const plot = makePlot(source([[0]]), {...base, pen});
+    assert.equal(plot.pen, nominal);
+    assert.ok(exportSvg(plot).includes('stroke-width="' + nominal + '"'));
+  }
+});
+
+test('a measured line overrides its nib grade and clearing it restores the estimate', () => {
+  assert.equal(penWidth('EF', '0.31'), 0.31);
+  assert.equal(penWidth('EF', ''), 0.36);
+  assert.equal(penWidth('EF', '0'), null);
+  assert.equal(penWidth('EF', '-1'), null);
+  assert.equal(penWidth('EF', 'invalid'), null);
+  assert.equal(penWidth('EF', 'Infinity'), null);
+  assert.equal(penWidth('EF', '0.001'), null);
+});
+
+test('existing millimetre presets ignore fountain-pen calibration', () => {
+  for (const size of ['0.2','0.25','0.3','0.45','0.5','0.7']) {
+    assert.equal(penWidth(size, '0.31'), Number(size));
+  }
+  assert.equal(penWidth('unknown'), null);
 });

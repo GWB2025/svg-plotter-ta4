@@ -48,3 +48,7 @@ dialog{width:min(510px,calc(100vw - 32px));padding:28px;border:1px solid var(--r
   .head-actions .quiet { font-size:.88rem }
   .position-panel { padding:12px 14px }
 }
+
+#nibPanel { margin-top:14px; padding-top:10px; border-top:1px solid var(--rule) }
+#nibMeasured { width:8em; margin-top:4px; padding:7px 9px; border:1px solid var(--rule); border-radius:4px; background:white; font-size:1rem }
+#nibMeasured[aria-invalid="true"] { border-color:#9d351c }

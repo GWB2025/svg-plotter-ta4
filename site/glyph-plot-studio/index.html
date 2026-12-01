@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#203348">
 <title>Glyph Plot Studio</title>
-<link rel="stylesheet" href="studio.css?v=2">
-<script src="glyphs.js" defer></script><script src="plot.js?v=2" defer></script><script src="sample.js" defer></script><script src="studio.js?v=2" defer></script>
+<link rel="stylesheet" href="studio.css?v=3">
+<script src="glyphs.js" defer></script><script src="plot.js?v=3" defer></script><script src="sample.js" defer></script><script src="studio.js?v=3" defer></script>
 </head>
 <body>
 <header class="mast"><div class="shell mast-inner">
@@ -65,7 +65,21 @@
         <div class="twocol"><div><div class="field-title"><label for="paper">Paper size</label><button type="button" class="help" aria-label="Help for Paper size" aria-controls="widgetTip" aria-expanded="false" data-tip="Set the physical sheet dimensions used by the preview and the SVG. Choose matching stock in SVG-Plotter.">?</button></div><select id="paper"><option value="a6">A6 postcard</option><option value="a5">A5</option><option value="a4">A4</option><option value="card">Business card</option></select></div>
         <div><div class="field-title"><label for="orientation">Orientation</label><button type="button" class="help" aria-label="Help for Orientation" aria-controls="widgetTip" aria-expanded="false" data-tip="Switch the paper between landscape and portrait. The image keeps its proportions.">?</button></div><select id="orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></div>
         <div><div class="field-title"><label for="margin">Margin</label><button type="button" class="help" aria-label="Help for Margin" aria-controls="widgetTip" aria-expanded="false" data-tip="Set the border used to fit the image when centred. Nudging can use this space, up to the paper edge.">?</button></div><select id="margin"><option value="3">3 mm</option><option value="6" selected>6 mm</option><option value="10">10 mm</option><option value="15">15 mm</option></select></div>
-        <div><div class="field-title"><label for="pen">Pen width</label><button type="button" class="help" aria-label="Help for Pen width" aria-controls="widgetTip" aria-expanded="false" data-tip="Choose the width of the fitted nib for the preview and the exported stroke. Thicker lines can close small loops.">?</button></div><select id="pen"><option value="0.2">0.2 mm</option><option value="0.25" selected>0.25 mm</option><option value="0.3">0.3 mm</option><option value="0.45">0.45 mm</option><option value="0.5">0.5 mm</option><option value="0.7">0.7 mm</option></select></div></div>
+        <div><div class="field-title"><label for="pen">Pen width / nib</label><button type="button" class="help" aria-label="Help for Pen width" aria-controls="widgetTip" aria-expanded="false" data-tip="Choose a width in millimetres or a fountain-pen nib grade. The preview and SVG use the same stroke width.">?</button></div>
+          <select id="pen">
+            <optgroup label="Line width in millimetres">
+              <option value="0.2">0.2 mm</option><option value="0.25" selected>0.25 mm</option><option value="0.3">0.3 mm</option><option value="0.45">0.45 mm</option><option value="0.5">0.5 mm</option><option value="0.7">0.7 mm</option>
+            </optgroup>
+            <optgroup label="Fountain-pen nib grade">
+              <option value="EF">EF · Extra fine</option><option value="F">F · Fine</option><option value="M">M · Medium</option><option value="B">B · Broad</option>
+            </optgroup>
+          </select>
+        </div></div>
+        <div id="nibPanel" hidden>
+          <div class="field-title"><label for="nibMeasured">Measured line width (mm)</label><button type="button" class="help" aria-label="Help for measured line width" aria-controls="widgetTip" aria-expanded="false" data-tip="Draw a line with this nib, ink and paper. Enter its measured width to calibrate this grade, or leave it blank for the estimate.">?</button></div>
+          <input id="nibMeasured" type="number" min="0.01" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="nibStatus">
+          <p id="nibStatus" class="hint" role="status"></p>
+        </div>
       </section>
     </aside>
   </div>

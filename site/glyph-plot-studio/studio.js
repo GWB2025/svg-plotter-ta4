@@ -8,6 +8,33 @@ let plot = null, svg = '', zoom = 1, generation = 0, nextFrame = 0, transient = 
 let loading = false;
 let offsetX = 0, offsetY = 0;
 const fmt = new Intl.NumberFormat('en-GB');
+const measuredWidths = new Map();
+
+function nibStorageKey(grade) {
+  return 'glyph-plot-studio.nib.'+grade;
+}
+
+function showPenSelection() {
+  const grade = $('pen').value;
+  const isNib = Object.hasOwn(GlyphPlot.nibWidths, grade);
+  $('nibPanel').hidden = !isNib;
+  if (isNib && !measuredWidths.has(grade)) {
+    let saved = '';
+    try { saved = localStorage.getItem(nibStorageKey(grade)) || ''; } catch {}
+    measuredWidths.set(grade, GlyphPlot.penWidth(grade,saved) === null ? '' : saved);
+  }
+  $('nibMeasured').value = measuredWidths.get(grade) || '';
+}
+
+function rememberMeasurement() {
+  const grade = $('pen').value, input = $('nibMeasured');
+  if (!Object.hasOwn(GlyphPlot.nibWidths, grade) || !input.validity.valid) return;
+  measuredWidths.set(grade,input.value);
+  try {
+    if (input.value) localStorage.setItem(nibStorageKey(grade),input.value);
+    else localStorage.removeItem(nibStorageKey(grade));
+  } catch { /* The in-memory measurement still applies for this session. */ }
+}
 
 function feedback(message = '', warning = false) {
   $('notice').textContent = message;
@@ -17,10 +44,26 @@ function feedback(message = '', warning = false) {
 function refresh() {
   nextFrame = 0;
   if (!source) return;
+  const choice = $('pen').value, measured = $('nibMeasured');
+  const isNib = Object.hasOwn(GlyphPlot.nibWidths, choice);
+  const pen = isNib && !measured.validity.valid ? null : GlyphPlot.penWidth(choice, measured.value);
+  measured.setAttribute('aria-invalid',String(pen === null));
+  if (pen === null) {
+    svg = '';
+    $('export').disabled = true;
+    $('nibStatus').textContent = 'Enter a width of at least 0.01 mm, or clear the field to use the estimate.';
+    feedback('Correct the nib width to update the drawing and export.', true);
+    return;
+  }
+  if (isNib) {
+    $('nibStatus').textContent = measured.value === ''
+      ? choice+' uses an estimated '+pen+' mm. Enter a measured width to match your pen.'
+      : 'Using your measured '+choice+' line width of '+pen+' mm.';
+  }
   const [width,height] = GlyphPlot.paperSize($('paper').value, $('orientation').value);
   plot = GlyphPlot.makePlot(source, {width, height, margin: +$('margin').value,
     spacing: +$('spacing').value, contrast: +$('contrast').value, highlight: +$('highlight').value/100,
-    glyph, pen: +$('pen').value, autoLevels: $('auto').checked, offsetX, offsetY});
+    glyph, pen, autoLevels: $('auto').checked, offsetX, offsetY});
   offsetX = plot.offsetX;
   offsetY = plot.offsetY;
   const position = [];
@@ -31,7 +74,7 @@ function refresh() {
   svg = empty || plot.limitReason ? '' : GlyphPlot.exportSvg(plot);
   const tooBig = svg.length >= 8*1024*1024;
   const warning = plot.limitReason || (tooBig ? 'Increase grid spacing to bring the SVG below 8 MB.' :
-    empty ? 'No visible letters. Reduce the highlight setting or choose a darker image.' : '');
+    empty ? 'No visible letters. Try wider grid spacing, a lower highlight setting or a darker image.' : '');
   $('export').disabled = loading || !!warning;
   $('count').textContent = fmt.format(plot.marks.length);
   $('length').textContent = (plot.lengthMm/1000).toFixed(2)+' m';
@@ -224,7 +267,9 @@ for (const kind of ['dragover','dragleave','drop']) {
     if (kind==='drop') readFile(e.dataTransfer.files[0]);
   });
 }
-for (const id of [...rangeNames,'auto','paper','orientation','margin','pen']) $(id).addEventListener('input', redraw);
+for (const id of [...rangeNames,'auto','paper','orientation','margin']) $(id).addEventListener('input', redraw);
+$('pen').addEventListener('change', () => { showPenSelection(); redraw(); });
+$('nibMeasured').addEventListener('input', () => { rememberMeasurement(); redraw(); });
 for (const b of $('letters').querySelectorAll('button')) {
   b.onclick = () => {
     glyph = b.dataset.letter;
@@ -263,4 +308,5 @@ $('export').onclick = () => {
   feedback('SVG download started · '+name);
 };
 new ResizeObserver(draw).observe(stage);
+showPenSelection();
 loadImage(samplePhoto,'Chelsea the cat',true);

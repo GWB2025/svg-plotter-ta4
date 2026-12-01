@@ -13,6 +13,10 @@ A static image-to-SVG app inspired by [Andrew Sink’s single-letter plotter dem
 4. Under **Image position**, enter a nudge step in millimetres and choose a direction. The image stops when its frame reaches the edge of the sheet. **On page** restores both axes to the centre. **Horizontal** and **Vertical** centre one axis at a time. The offset readout measures from the centred position.
 5. Export the SVG and load it in SVG-Plotter at **Actual size**. Select the same stock size and orientation. Each glyph is a separate pen-down subpath. Alternate rows run in opposite directions. Stroke width previews the selected pen. The plotter uses the real nib that is fitted.
 
+### Fountain-pen nibs
+
+In **Paper & pen → Pen width / nib**, choose EF (extra fine), F (fine), M (medium) or B (broad). The initial stroke widths of 0.36, 0.46, 0.56 and 0.675 mm use [LAMY reference figures reported by Inktipodes](https://www.inktipodes.com/fountain-pens/pen-guides/lamy-nib-guide/). A clone may lay down a different line. To match it, draw a short line with the pen, ink and paper you plan to use, measure the dry line, and enter the result under **Measured line width (mm)**. The preview and the exported SVG both use that width. Your browser remembers the measurement for each grade when local storage is available. Clear the field to restore the estimate.
+
 Click a circled **?** beside a control for a brief explanation. Click it again, click elsewhere or press Escape to dismiss it. **Method** explains the drawing technique and **About** gives credits and project links.
 
 The T-A4 import check estimates the importer’s resampled points with a small allowance for rounding. Increase grid spacing if a design exceeds its 250,000-point limit or the SVG reaches 8 MiB. The pen-down distance excludes pen-up travel and lifting time.
