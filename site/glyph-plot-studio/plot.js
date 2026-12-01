@@ -1,7 +1,8 @@
 'use strict';
 
 const GlyphPlot = (() => {
-  const rawLetters = typeof module === 'undefined' ? HersheyLetters : require('./glyphs.js');
+  const font = typeof module === 'undefined' ? HersheyFont : require('./glyphs.js');
+  const captions = typeof module === 'undefined' ? StrokeCaption : require('./caption.js');
   const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
   const mm = v => Number(v.toFixed(2));
   const nibWidths = Object.freeze({ EF: 0.36, F: 0.46, M: 0.56, B: 0.675 });
@@ -13,7 +14,8 @@ const GlyphPlot = (() => {
     return Number.isFinite(width) && width >= 0.01 ? width : null;
   }
   const letters = {};
-  for (const [key, points] of Object.entries(rawLetters)) {
+  for (const key of ['e', 's', 'o']) {
+    const points = font.glyphs[key].paths[0];
     const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
     const left = Math.min(...xs), right = Math.max(...xs);
     const top = Math.max(...ys), bottom = Math.min(...ys);
@@ -74,10 +76,15 @@ const GlyphPlot = (() => {
 
   function makePlot(image, settings) {
     const { width, height, margin, spacing, pen, glyph, contrast, highlight } = settings;
-    const scale = Math.min((width-2*margin) / image.width, (height-2*margin) / image.height);
+    const innerWidth = width - 2 * margin, innerHeight = height - 2 * margin;
+    const gap = 2.5;
+    const caption = captions.layout(settings.caption || '', innerWidth, innerHeight - gap - 5, pen);
+    const captionSpace = caption.paths.length ? caption.height + gap : 0;
+    const scale = Math.min(innerWidth / image.width, (innerHeight - captionSpace) / image.height);
     const frame = { width: image.width*scale, height: image.height*scale };
-    const centredX = (width-frame.width)/2, centredY = (height-frame.height)/2;
-    const offsetX = clamp(settings.offsetX ?? 0, -centredX, centredX);
+    const centredX = (width-frame.width)/2, centredY = (height-frame.height-captionSpace)/2;
+    const horizontalTravel = (width - Math.max(frame.width, caption.width)) / 2;
+    const offsetX = clamp(settings.offsetX ?? 0, -horizontalTravel, horizontalTravel);
     const offsetY = clamp(settings.offsetY ?? 0, -centredY, centredY);
     frame.x = centredX + offsetX;
     frame.y = centredY + offsetY;
@@ -110,11 +117,22 @@ const GlyphPlot = (() => {
         importPoints += Math.ceil(upperLength * Math.SQRT2 / 0.2) + 1;
       }
     }
-    const limitReason = importPoints > 250000 ? 'Increase the grid spacing to fit the T-A4 importer’s point limit.' : '';
-    return { width, height, frame, offsetX, offsetY, marks, shape, pen, cols, rows, lengthMm, importPoints, limitReason };
+    for (const stroke of caption.paths) {
+      let length = 0;
+      for (let i = 0; i < stroke.length; i++) {
+        stroke[i][0] += frame.x + frame.width / 2;
+        stroke[i][1] += frame.y + frame.height + gap;
+        if (i) length += Math.hypot(stroke[i][0]-stroke[i-1][0], stroke[i][1]-stroke[i-1][1]);
+      }
+      lengthMm += length;
+      importPoints += Math.ceil((length + (stroke.length-1) * 0.015) * Math.SQRT2 / 0.2) + 1;
+    }
+    const limitReason = caption.error || (importPoints > 250000 ? 'Increase the grid spacing to fit the T-A4 importer’s point limit.' : '');
+    return { width, height, frame, offsetX, offsetY, marks, shape, caption, pen, cols, rows, lengthMm, importPoints, limitReason };
   }
 
   function exportSvg(plot) {
+    if (plot.caption.error) throw new Error(plot.caption.error);
     const { width, height, shape, marks, pen } = plot;
     const lines = ['<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'mm" height="'+height+
       'mm" viewBox="0 0 '+width+' '+height+'">', '<title>Glyph Plot Studio drawing</title>',
@@ -129,6 +147,13 @@ const GlyphPlot = (() => {
       paths.push('M'+shape.map(([x,y]) => mm(mark.x+x*mark.size)+','+mm(mark.y+y*mark.size)).join(' '));
     }
     if (paths.length) lines.push('<path d="'+paths.join(' ')+'"/>');
+    if (plot.caption.paths.length) {
+      lines.push('<g id="caption">');
+      for (const stroke of plot.caption.paths) {
+        lines.push('<path d="M'+stroke.map(([x,y]) => mm(x)+','+mm(y)).join(' ')+'"/>');
+      }
+      lines.push('</g>');
+    }
     lines.push('</g>', '</svg>');
     return lines.join('\n');
   }

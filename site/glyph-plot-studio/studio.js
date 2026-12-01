@@ -63,14 +63,15 @@ function refresh() {
   const [width,height] = GlyphPlot.paperSize($('paper').value, $('orientation').value);
   plot = GlyphPlot.makePlot(source, {width, height, margin: +$('margin').value,
     spacing: +$('spacing').value, contrast: +$('contrast').value, highlight: +$('highlight').value/100,
-    glyph, pen, autoLevels: $('auto').checked, offsetX, offsetY});
-  offsetX = plot.offsetX;
-  offsetY = plot.offsetY;
+    glyph, pen, autoLevels: $('auto').checked, offsetX, offsetY,
+    caption: $('showCaption').checked ? $('captionText').value : ''});
+  $('captionText').setAttribute('aria-invalid', String(!!plot.caption.error));
+  $('captionStatus').textContent = plot.caption.error;
   const position = [];
-  if (Math.abs(offsetX) >= 0.005) position.push(fmt.format(Math.abs(offsetX).toFixed(2))+' mm '+(offsetX < 0 ? 'left' : 'right'));
-  if (Math.abs(offsetY) >= 0.005) position.push(fmt.format(Math.abs(offsetY).toFixed(2))+' mm '+(offsetY < 0 ? 'up' : 'down'));
+  if (Math.abs(plot.offsetX) >= 0.005) position.push(fmt.format(Math.abs(plot.offsetX).toFixed(2))+' mm '+(plot.offsetX < 0 ? 'left' : 'right'));
+  if (Math.abs(plot.offsetY) >= 0.005) position.push(fmt.format(Math.abs(plot.offsetY).toFixed(2))+' mm '+(plot.offsetY < 0 ? 'up' : 'down'));
   $('offsetReadout').textContent = position.length ? position.join(' · ') : 'Centred on page';
-  const empty = !plot.marks.length;
+  const empty = !plot.marks.length && !plot.caption.paths.length;
   svg = empty || plot.limitReason ? '' : GlyphPlot.exportSvg(plot);
   const tooBig = svg.length >= 8*1024*1024;
   const warning = plot.limitReason || (tooBig ? 'Increase grid spacing to bring the SVG below 8 MB.' :
@@ -110,11 +111,11 @@ function draw() {
   const g = canvas.getContext('2d');
   g.setTransform(canvas.width/plot.width, 0, 0, canvas.height/plot.height, 0, 0);
   g.fillStyle = 'white'; g.fillRect(0,0,plot.width,plot.height);
+  g.strokeStyle = '#151515'; g.lineWidth = plot.pen; g.lineCap = 'round'; g.lineJoin = 'round';
   if (previewMode === 'source') {
     const f = plot.frame;
     g.drawImage(photo, f.x, f.y, f.width, f.height);
   } else {
-    g.strokeStyle = '#151515'; g.lineWidth = plot.pen; g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath();
     // Flush in batches to keep path rasterisation bounded on tablets.
     for (let i = 0; i < plot.marks.length; i++) {
@@ -126,10 +127,19 @@ function draw() {
     }
     g.stroke();
   }
+  if (plot.caption.paths.length) {
+    g.beginPath();
+    for (const stroke of plot.caption.paths) {
+      g.moveTo(...stroke[0]);
+      for (let i = 1; i < stroke.length; i++) g.lineTo(...stroke[i]);
+    }
+    g.stroke();
+  }
   $('fit').textContent = zoom === 1 ? 'Fit' : zoom+'× · Fit';
   $('zoomOut').disabled = zoom === 1;
   $('zoomIn').disabled = zoom >= 4;
-  canvas.setAttribute('aria-label', (previewMode === 'plot' ? 'Glyph plot of ' : 'Source photograph of ')+sourceTitle);
+  const description = (previewMode === 'plot' ? 'Glyph plot of ' : 'Source photograph of ')+sourceTitle;
+  canvas.setAttribute('aria-label', plot.caption.paths.length ? description+' with caption “'+$('captionText').value+'”' : description);
 }
 
 async function loadImage(url, name, sample) {
@@ -191,19 +201,21 @@ $('resetSliders').onclick = () => {
 };
 
 function setPosition(x, y, message) {
-  if (!source || loading) return;
+  if (!plot || loading) return;
   if (nextFrame) cancelAnimationFrame(nextFrame);
   offsetX = x;
   offsetY = y;
   transient = '';
   refresh();
+  offsetX = plot.offsetX;
+  offsetY = plot.offsetY;
   const limited = Math.abs(x-offsetX) > 1e-8 || Math.abs(y-offsetY) > 1e-8;
   $('placementStatus').textContent = limited ? 'Paper edge reached.' : message;
 }
 
 $('centrePage').onclick = () => setPosition(0, 0, 'Centred on both axes.');
-$('centreX').onclick = () => setPosition(0, offsetY, 'Centred horizontally.');
-$('centreY').onclick = () => setPosition(offsetX, 0, 'Centred vertically.');
+$('centreX').onclick = () => setPosition(0, plot?.offsetY, 'Centred horizontally.');
+$('centreY').onclick = () => setPosition(plot?.offsetX, 0, 'Centred vertically.');
 const directions = {up: [0,-1], down: [0,1], left: [-1,0], right: [1,0]};
 for (const button of document.querySelectorAll('[data-move]')) {
   button.onclick = () => {
@@ -211,7 +223,7 @@ for (const button of document.querySelectorAll('[data-move]')) {
     if (!step.reportValidity()) return;
     const distance = step.valueAsNumber, direction = button.dataset.move;
     const [dx,dy] = directions[direction];
-    setPosition(offsetX+dx*distance, offsetY+dy*distance, 'Moved '+fmt.format(distance)+' mm '+direction+'.');
+    if (plot) setPosition(plot.offsetX+dx*distance, plot.offsetY+dy*distance, 'Moved '+fmt.format(distance)+' mm '+direction+'.');
   };
 }
 
@@ -267,7 +279,11 @@ for (const kind of ['dragover','dragleave','drop']) {
     if (kind==='drop') readFile(e.dataTransfer.files[0]);
   });
 }
-for (const id of [...rangeNames,'auto','paper','orientation','margin']) $(id).addEventListener('input', redraw);
+for (const id of [...rangeNames,'auto','paper','orientation','margin','captionText']) $(id).addEventListener('input', redraw);
+$('showCaption').addEventListener('change', () => {
+  $('captionEditor').hidden = !$('showCaption').checked;
+  redraw();
+});
 $('pen').addEventListener('change', () => { showPenSelection(); redraw(); });
 $('nibMeasured').addEventListener('input', () => { rememberMeasurement(); redraw(); });
 for (const b of $('letters').querySelectorAll('button')) {
@@ -309,4 +325,5 @@ $('export').onclick = () => {
 };
 new ResizeObserver(draw).observe(stage);
 showPenSelection();
+$('captionEditor').hidden = !$('showCaption').checked;
 loadImage(samplePhoto,'Chelsea the cat',true);

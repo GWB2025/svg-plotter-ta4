@@ -136,3 +136,59 @@ test('existing millimetre presets ignore fountain-pen calibration', () => {
   }
   assert.equal(penWidth('unknown'), null);
 });
+
+const postcard = { ...base, width: 148, height: 105, margin: 6 };
+test('an empty or hidden caption preserves the image-only export and its position', () => {
+  const image = source([[0,80],[100,255]]);
+  const settings = {...postcard, offsetY: 3};
+  const original = exportSvg(makePlot(image, settings));
+  for (const caption of ['', ' \n ']) {
+    const plot = makePlot(image, {...settings, caption});
+    assert.equal(plot.caption.paths.length, 0);
+    assert.equal(exportSvg(plot), original);
+  }
+});
+
+test('a caption adds open strokes below the picture, including to a white image', () => {
+  const image = source([[255]]);
+  const plot = makePlot(image, {...postcard, caption: 'Tom & Gordon — 2026'});
+  assert.equal(plot.marks.length, 0);
+  assert.ok(plot.caption.paths.length > 10);
+  assert.ok(plot.lengthMm > 0 && plot.importPoints > 0);
+  assert.equal(plot.limitReason, '');
+  const pts = plot.caption.paths.flat();
+  assert.ok(Math.min(...pts.map(p=>p[1])) - plot.pen/2 > plot.frame.y + plot.frame.height);
+  const xs = pts.map(p=>p[0]);
+  assert.ok(Math.abs((Math.min(...xs)+Math.max(...xs))/2 - plot.width/2) < 0.02);
+  const svg = exportSvg(plot);
+  assert.match(svg, /id="caption"/);
+  assert.doesNotMatch(svg, /<text\b/);
+  assert.equal((svg.match(/M[\d.-]/g)||[]).length, plot.caption.paths.length);
+});
+
+test('wrapping and explicit line breaks fit a narrow sheet, including at extreme nudges', () => {
+  const settings = {...base, width:55, height:85, margin:6, pen:0.36};
+  const image = source([[0],[80],[0]]);
+  const cap = 'Gordon’s postcard\nOn the river at Oxford';
+  const centre = makePlot(image, {...settings, caption: cap});
+  assert.equal(centre.caption.error, '');
+  assert.ok(centre.caption.lines.length >= 3);
+  for (const direction of [-1,1]) {
+    const p = makePlot(image,{...settings,caption:cap,offsetX:direction*999,offsetY:direction*999});
+    p.caption.paths.forEach((stroke, i) => stroke.forEach(([x,y], j) => {
+      assert.ok(x >= p.pen/2-1e-6 && x <= p.width-p.pen/2+1e-6);
+      assert.ok(y >= p.pen/2-1e-6 && y <= p.height-p.pen/2+1e-6);
+      assert.ok(Math.abs(x-centre.caption.paths[i][j][0]-p.offsetX) < 1e-6);
+      assert.ok(Math.abs(y-centre.caption.paths[i][j][1]-p.offsetY) < 1e-6);
+    }));
+  }
+});
+
+test('caption errors are explicit and prevent incomplete exports', () => {
+  for (const caption of ['Hello 🐈', 'extra lines\n'.repeat(30)]) {
+    const p = makePlot(source([[0]]), {...postcard, caption});
+    assert.ok(p.caption.error);
+    assert.equal(p.limitReason, p.caption.error);
+    assert.throws(() => exportSvg(p));
+  }
+});

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#203348">
 <title>Glyph Plot Studio</title>
-<link rel="stylesheet" href="studio.css?v=3">
-<script src="glyphs.js" defer></script><script src="plot.js?v=3" defer></script><script src="sample.js" defer></script><script src="studio.js?v=3" defer></script>
+<link rel="stylesheet" href="studio.css?v=4">
+<script src="glyphs.js?v=4" defer></script><script src="caption.js?v=4" defer></script><script src="plot.js?v=4" defer></script><script src="sample.js" defer></script><script src="studio.js?v=4" defer></script>
 </head>
 <body>
 <header class="mast"><div class="shell mast-inner">
@@ -32,11 +32,11 @@
       <section class="position-panel" aria-labelledby="positionHeading">
         <div class="position-heading"><h3 id="positionHeading">Image position</h3><output id="offsetReadout" aria-label="Position relative to page centre">Centred on page</output></div>
         <div class="position-controls">
-          <div><div class="field-title">Centre image <button type="button" class="help" aria-label="Help for centring" aria-controls="widgetTip" aria-expanded="false" data-tip="On page centres the photograph on both axes. Horizontal centres it side to side. Vertical centres it top to bottom. The other axis keeps its current offset.">?</button></div>
+          <div><div class="field-title">Centre image <button type="button" class="help" aria-label="Help for centring" aria-controls="widgetTip" aria-expanded="false" data-tip="Centre the image and its visible caption together. Choose On page for both axes, or Horizontal or Vertical for just one.">?</button></div>
             <div class="button-group" role="group" aria-label="Centre image"><button id="centrePage">On page</button><button id="centreX">Horizontal</button><button id="centreY">Vertical</button></div></div>
           <div><div class="field-title"><label for="nudgeStep">Nudge step</label> <button type="button" class="help" aria-label="Help for nudge step" aria-controls="widgetTip" aria-expanded="false" data-tip="Set the distance per click in millimetres, in steps of 0.01 mm. For example, enter 0.5 for half a millimetre.">?</button></div>
             <div class="step-field"><input id="nudgeStep" type="number" value="1" min="0.01" step="0.01" inputmode="decimal" required aria-describedby="stepUnit"><span id="stepUnit">mm</span></div></div>
-          <div><div class="field-title">Nudge image <button type="button" class="help" aria-label="Help for nudge directions" aria-controls="widgetTip" aria-expanded="false" data-tip="Each click moves the image one step in the chosen direction, up to the edge of the paper. The source, pen plot and exported SVG move together.">?</button></div>
+          <div><div class="field-title">Nudge image <button type="button" class="help" aria-label="Help for nudge directions" aria-controls="widgetTip" aria-expanded="false" data-tip="Each click moves the image and its visible caption one step in the chosen direction, up to the edge of the paper.">?</button></div>
             <div class="button-group" role="group" aria-label="Nudge image"><button data-move="up">Up</button><button data-move="down">Down</button><button data-move="left">Left</button><button data-move="right">Right</button></div></div>
         </div>
         <p id="placementStatus" role="status" class="position-status"></p>
@@ -50,6 +50,14 @@
         <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <p class="hint">Drop a JPG, PNG or WebP onto the preview.</p>
         <div id="restoreRow" class="with-help" hidden><button id="restore" class="text-button">Restore sample photograph</button><button type="button" class="help" aria-label="Help for Restore sample" aria-controls="widgetTip" aria-expanded="false" data-tip="Load the original cat photograph and centre it on the page.">?</button></div>
+      </section>
+      <section class="block" aria-labelledby="captionHeading"><h3 id="captionHeading">Caption</h3>
+        <div class="with-help"><label class="check"><input type="checkbox" id="showCaption" aria-controls="captionEditor"> Show caption</label><button type="button" class="help" aria-label="Help for Show caption" aria-controls="widgetTip" aria-expanded="false" data-tip="Include the caption beneath the image in the preview and SVG. Switch it off to hide the caption and keep your wording for this session.">?</button></div>
+        <div id="captionEditor" hidden>
+          <div class="field-title"><label for="captionText">Caption text</label><button type="button" class="help" aria-label="Help for caption text" aria-controls="widgetTip" aria-expanded="false" data-tip="The pen draws each line centred below the picture. Press Enter to start a new line. Longer lines wrap to fit your paper.">?</button></div>
+          <textarea id="captionText" rows="2" placeholder="e.g. Oxford, December 2026" aria-describedby="captionStatus"></textarea>
+          <p id="captionStatus" class="hint" role="status"></p>
+        </div>
       </section>
       <section class="block"><h3>Glyph settings</h3>
         <div class="field-title">Single-line letter <button type="button" class="help" aria-label="Help for single-line letter" aria-controls="widgetTip" aria-expanded="false" data-tip="Choose the letter repeated across the drawing. The lowercase e follows Andrew Sink’s demonstration.">?</button></div>

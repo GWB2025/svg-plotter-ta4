@@ -52,3 +52,9 @@ dialog{width:min(510px,calc(100vw - 32px));padding:28px;border:1px solid var(--r
 #nibPanel { margin-top:14px; padding-top:10px; border-top:1px solid var(--rule) }
 #nibMeasured { width:8em; margin-top:4px; padding:7px 9px; border:1px solid var(--rule); border-radius:4px; background:white; font-size:1rem }
 #nibMeasured[aria-invalid="true"] { border-color:#9d351c }
+#captionEditor { margin-top:9px }
+#captionText { display:block; width:100%; margin-top:4px; padding:7px 9px; border:1px solid var(--rule); border-radius:4px; color:inherit; background:white; font:inherit; resize:vertical }
+#captionText:focus-visible { outline:3px solid #2679cf; outline-offset:3px }
+#captionText[aria-invalid="true"] { border-color:#9d351c }
+#captionStatus { color:#84351e }
+#captionStatus:empty { display:none }

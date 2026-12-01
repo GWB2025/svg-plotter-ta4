@@ -10,8 +10,9 @@ A static image-to-SVG app inspired by [Andrew Sink’s single-letter plotter dem
 2. Start with the lowercase **e**. Grid spacing controls detail and pen lifts. Increase contrast for stronger light and dark areas. Increase the highlight setting to leave more bare paper. Compare the source and the plot, or zoom in to inspect the letters.
    Use **Reset sliders** to recall 1.5 mm spacing, 1.35× contrast and 8% blank highlights.
 3. Match the paper, orientation, margin and physical nib width. The picture is centred and fitted without cropping or stretching. Spacing is a target in millimetres. Complete cells are distributed over the fitted frame.
-4. Under **Image position**, enter a nudge step in millimetres and choose a direction. The image stops when its frame reaches the edge of the sheet. **On page** restores both axes to the centre. **Horizontal** and **Vertical** centre one axis at a time. The offset readout measures from the centred position.
-5. Export the SVG and load it in SVG-Plotter at **Actual size**. Select the same stock size and orientation. Each glyph is a separate pen-down subpath. Alternate rows run in opposite directions. Stroke width previews the selected pen. The plotter uses the real nib that is fitted.
+4. To add text beneath the image, tick **Show caption** and type in **Caption text**. Press Enter for a new line. Longer lines wrap automatically. The app centres the lettering beneath the picture and fits both inside the margins. Switch the caption off to return to the image alone. Your wording stays in the field until you close or reload the page.
+5. Under **Image position**, enter a nudge step in millimetres and choose a direction. The image and visible caption move together until either reaches the paper edge. **On page** restores both axes to the centre. **Horizontal** and **Vertical** centre one axis at a time.
+6. Export the SVG and load it in SVG-Plotter at **Actual size**. Select the same stock size and orientation. Alternate image rows run in opposite directions. The caption uses Hershey Sans pen paths with a 3.2 mm capital height and the selected pen width.
 
 ### Fountain-pen nibs
 
