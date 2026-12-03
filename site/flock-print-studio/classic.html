@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ee">
+  <title>Flock Print Studio · Original ribbon studio</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./studio.css">
+  <script defer src="./engine.js"></script>
+  <script defer src="./render.js"></script>
+  <script defer src="./studio.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 3.5-2.2 5-5m2-3c1.7-3 3-4 5-4h3m-4-4 4 4-4 4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1zm0 0v14"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h7m5 0h6M3 17h11m5 0h2"/><circle cx="12.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M3 5h7v14H3zm11 0h7v14h-7z"/></symbol>
+    <symbol id="i-ink" viewBox="0 0 24 24"><path d="M12 3C10 7 5 11 5 15a7 7 0 0 0 14 0c0-4-5-8-7-12z"/></symbol>
+    <symbol id="i-line" viewBox="0 0 24 24"><path d="M2 16c5 0 4-10 9-10s3 12 8 12l3-2"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21zM13 6l2 2m-5 1 2 2m-5 1 2 2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  </svg>
+  <header class="mast">
+    <div class="mast-inner">
+      <div class="brand"><img src="./mark.svg" alt="" width="46" height="46"><div><h1>Flock Print Studio</h1><p>Generative print workshop</p></div></div>
+      <div class="actions"><a href="./" class="guide">Colour-field studio</a><button id="guide" class="guide"><svg><use href="#i-book"/></svg><span>Studio guide</span></button><button id="svg-export" class="primary"><svg><use href="#i-download"/></svg><span>Export SVG</span></button></div>
+    </div>
+  </header>
+  <main>
+    <aside class="controls" aria-label="Print controls">
+      <div class="panel-title"><h2>Print controls</h2><svg aria-hidden="true"><use href="#i-tune"/></svg></div>
+      <section class="core">
+        <div class="label-row"><label for="seed">Variation seed</label><button class="help" data-help="seed" aria-label="About the variation seed">?</button></div>
+        <div class="seed-row"><input id="seed" type="text" inputmode="numeric" maxlength="8" pattern="[0-9]{1,8}" autocomplete="off" spellcheck="false"><button id="shuffle" class="secondary"><svg><use href="#i-shuffle"/></svg>New seed</button></div>
+        <div class="label-row"><label for="layout">Composition</label><button class="help" data-help="layout" aria-label="About compositions">?</button></div>
+        <select id="layout"><option value="pair">Diptych · two panels</option><option value="single">Single panel</option><option value="triptych">Triptych · three panels</option></select>
+        <div class="label-row"><label for="palette">Colour palette</label><button class="help" data-help="palette" aria-label="About colour palettes">?</button></div>
+        <select id="palette"><option value="ochre">Ochre &amp; ember</option><option value="lagoon">Deep estuary</option><option value="poppy">Poppy &amp; rose</option><option value="dusk">After dusk</option><option value="earth">Burnt earth</option><option value="weighted">Seeded palette draw</option></select>
+        <div id="swatches" class="swatches" aria-label="Digital print palette"></div>
+        <div class="label-row"><label for="rotation">Plate rotation</label><output for="rotation"></output></div>
+        <input type="range" id="rotation" min="-25" max="25" step="1">
+      </section>
+      <details class="drawer"><summary>Flock behaviour <svg><use href="#i-plus"/></svg></summary>
+        <div class="drawer-body" id="flock-controls"></div>
+      </details>
+      <details class="drawer"><summary>Paper &amp; finish <svg><use href="#i-plus"/></svg></summary>
+        <div class="drawer-body">
+          <label for="page">Paper size</label>
+          <select id="page"><option value="a6">A6 postcard · 148 × 105 mm</option><option value="a5">A5 · 210 × 148 mm</option><option value="a4">A4 · 297 × 210 mm</option><option value="square">Square · 140 × 140 mm</option><option value="card">Business card · 85 × 55 mm</option></select>
+          <div id="finish-controls"></div>
+          <label class="check"><input id="hatching" type="checkbox">Tonal hatching in pen paths</label>
+        </div>
+      </details>
+    </aside>
+    <div class="work">
+      <section class="preview" aria-label="Artwork preview">
+        <div class="preview-head"><div><p class="eyebrow" id="paper-info"></p><h2>Print preview</h2></div>
+          <div class="switch" role="group" aria-label="Preview mode"><button id="print-mode" aria-pressed="true">Colour print</button><button id="plot-mode" aria-pressed="false">Pen paths</button></div>
+        </div>
+        <div class="tabletop"><div class="sheet" id="sheet"><canvas id="art" aria-label="Generated artwork"></canvas></div></div>
+        <div class="preview-foot"><div class="metrics"><span><svg><use href="#i-ink"/></svg><span id="pass-stat"></span></span><span><svg><use href="#i-line"/></svg><span id="path-stat"></span></span><span><svg><use href="#i-ruler"/></svg><span id="length-stat"></span></span></div><button id="png-export" class="text-button"><svg><use href="#i-download"/></svg>Save PNG</button></div>
+        <div class="legend" id="legend" hidden></div>
+      </section>
+      <section class="studies" aria-label="Starting studies"><div class="study-head"><h2>Starting studies</h2><span>Load a composition</span></div><div id="studies"></div></section>
+    </div>
+  </main>
+  <div id="status" role="status" aria-live="polite"></div>
+  <dialog id="info"><div class="dialog-head"><h2 id="info-title"></h2><button id="close-info" aria-label="Close help"><svg><use href="#i-close"/></svg></button></div><div id="info-body"></div></dialog>
+  <noscript>Enable JavaScript to generate and export a print.</noscript>
+</body>
+</html>
