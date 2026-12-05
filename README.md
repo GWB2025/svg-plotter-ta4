@@ -154,7 +154,7 @@ Opening the app does not connect to USB or start movement. Select the device, co
 - Colour passes with a parked, confirmed pen change between colours.
 - Editable pen and ink stock, measured RGB/HEX colours and catalogue backups.
 - 53 supplied pens and 15 supplied theme adaptations, plus personal entries.
-- A3/A4/A5/A6, postcards, envelopes and custom sizes within the selected bed.
+- A3/A4/A5/A6, postcards, envelopes, 85 × 54 mm NFC/business cards (both orientations), and named custom sizes saved for reuse within the selected bed.
 - Exact-size stock positioning guides and labelled pen colour swatch sheets.
 - Postcard message/address layout and private TrueType font import.
 - Text-file and ASCII-art plotting with bundled/imported fonts, point sizes and fixed columns.

@@ -15,6 +15,7 @@
  const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';let job=null,state={phase:'offline',connected:false,busy:false},busy=false,lastPhase='',lastPen='',lastRecovery='',cursor,svgPaths=null,svgName='',currentGcode='',inventory=[],penListKey='',themeSource=null,activeTheme=null;
  const preview=new PlotPreview.CanvasPreview($('preview-ink'),$('preview-travel'));
  let guideSettings=null,postcardSettings=null,swatchSheet=false;
+ let savedPages=null;
  $('plot-setup').hidden=true;$('plot-local').hidden=false;
  async function request(path,data){const response=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'X-Plotter-Token':token,...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{}),cache:'no-store',signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw Error(result.error||'The plotting window did not respond.');return result;}
  function controls(){
@@ -31,6 +32,11 @@
   $('plot-rehome-ready').disabled=busy||state.busy;
   for(const id of ['page-size','page-width','page-height','svg-example','guide-load','guide-save'])$(id).disabled=busy||frozen;
   if(postcardSettings||swatchSheet)for(const id of ['page-size','page-width','page-height'])$(id).disabled=true;
+  const pageLocked=busy||frozen||!!postcardSettings||swatchSheet;
+  const custom=$('page-size').value==='custom';
+  $('page-name').disabled=pageLocked||!custom||!savedPages;
+  $('page-save').disabled=pageLocked||!custom||!savedPages;
+  $('page-remove').disabled=pageLocked||!savedPages?.sizes.some(p=>p.id===$('page-size').value);
   for(const id of ['svg-mode','svg-margin','svg-treatment','svg-spacing','svg-white'])$(id).disabled=busy||frozen||!!guideSettings||!!postcardSettings||swatchSheet;
   if(svgPaths?.textDrawing)for(const id of ['svg-treatment','svg-spacing','svg-white'])$(id).disabled=true;
   for(const id of ['svg-example-load','svg-example-save'])$(id).disabled=busy||frozen||!$('svg-example').value;
@@ -112,15 +118,35 @@
  function updateBed(profile){
   if(!profile)return;
   $('page-width').max=profile.width;$('page-height').max=profile.height;
-  for(const option of $('page-size').options){if(option.value==='custom')continue;const [w,h]=option.value.split(',').map(Number);option.disabled=w>profile.width||h>profile.height;}
+  for(const option of $('page-size').options){if(option.value==='custom')continue;option.disabled=!PageSizes.fits(PageSizes.dimensions(option),profile);}
   if(Number($('page-width').value)>profile.width||Number($('page-height').value)>profile.height)selectPage(profile.width,profile.height);
  }
  function selectPage(width,height){
-  const value=width+','+height;
-  const preset=[...$('page-size').options].some(option=>option.value===value);
-  $('page-size').value=preset?value:'custom';
+  $('page-size').value=PageSizes.selection($('page-size').options,width,height);
+  const preset=$('page-size').value!=='custom';
   $('page-width').value=width;$('page-height').value=height;
   $('page-width').readOnly=preset;$('page-height').readOnly=preset;
+  $('page-name').value=savedPages?.sizes.find(p=>p.id===$('page-size').value)?.name||'';
+ }
+ function renderSavedPages(data,selected=$('page-size').value){
+  savedPages=data;
+  for(const option of [...$('page-size').options])if(option.dataset.savedPage)option.remove();
+  for(const page of data.sizes){
+   const option=document.createElement('option');option.value=page.id;
+   option.dataset.savedPage='true';option.dataset.width=page.width;option.dataset.height=page.height;
+   option.textContent=page.name+' · '+page.width+' × '+page.height+' mm (saved)';
+   $('page-size').insertBefore(option,$('page-size').querySelector('option[value="custom"]'));
+  }
+  $('page-size').value=[...$('page-size').options].some(o=>o.value===selected)?selected:'custom';
+  updateBed(machineProfile());
+  pageChanged();
+ }
+ async function refreshSavedPages(){renderSavedPages(await request('page-sizes'));}
+ function pageChanged(){
+  const size=PageSizes.dimensions($('page-size').selectedOptions[0]);
+  if(size){$('page-width').value=size.width;$('page-height').value=size.height;}
+  $('page-width').readOnly=!!size;$('page-height').readOnly=!!size;
+  $('page-name').value=savedPages?.sizes.find(p=>p.id===$('page-size').value)?.name||'';
  }
  function setGuideMode(enabled){
   swatchSheet=false;
@@ -235,7 +261,25 @@
   $('svg-rotation').value=String((Number($('svg-rotation').value)+90)%360);
   await applySVG();
  });
- $('page-size').onchange=()=>{const custom=$('page-size').value==='custom';if(!custom){const [w,h]=$('page-size').value.split(',');$('page-width').value=w;$('page-height').value=h;}$('page-width').readOnly=!custom;$('page-height').readOnly=!custom;if(svgPaths)perform(applySVG);else {draw();controls();}};
+ $('page-size').onchange=()=>{pageChanged();if(svgPaths)perform(applySVG);else {draw();controls();}};
+ $('page-save').onclick=()=>perform(async()=>{
+  const item={name:$('page-name').value,width:Number($('page-width').value),height:Number($('page-height').value)};
+  if(!PageSizes.fits(item,machineProfile()))throw Error('Page dimensions must fit the selected plotter bed.');
+  try{
+   const data=await request('page-sizes',{action:'save',item,revision:savedPages.revision});
+   renderSavedPages(data,data.sizes.at(-1).id);pageChanged();
+   $('page-size-status').textContent='Saved '+item.name+'. Choose it from Page size next time.';
+  }catch(error){await refreshSavedPages();throw error;}
+ });
+ $('page-remove').onclick=()=>perform(async()=>{
+  const item=savedPages.sizes.find(p=>p.id===$('page-size').value);
+  if(!item)return;
+  try{
+   const data=await request('page-sizes',{action:'delete',item:{id:item.id},revision:savedPages.revision});
+   renderSavedPages(data,'custom');pageChanged();
+   $('page-size-status').textContent='Removed '+item.name+'. Current dimensions are still available as Custom.';
+  }catch(error){await refreshSavedPages();throw error;}
+ });
  for(const id of ['page-width','page-height','svg-mode','svg-margin','svg-treatment','svg-spacing','svg-white','svg-rotation'])$(id).onchange=()=>{if(svgPaths)perform(applySVG);else {draw();controls();}};
  $('svg-download').onclick=()=>{if(!currentGcode)return;const url=URL.createObjectURL(new Blob([currentGcode],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download=job.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  $('prepared-svg-download').onclick=()=>perform(async()=>{
@@ -323,5 +367,5 @@
   $('plot-file-info').textContent='Plotter changed. Load a drawing or choose Apply placement to prepare it for this profile.';$('plot-estimate').textContent='';
   await draw();render();
  }));
- perform(async()=>{await root.PlotterProfiles?.ready;updateBed(machineProfile());const catalogue=await root.PersonalCatalogue.ready;inventory=catalogue.pens;await refreshPorts();const saved=await request('job');job=saved.job;currentGcode=saved.text||'';swatchSheet=currentGcode.startsWith('; SWATCH_SHEET v1\n');if(swatchSheet)selectPage(210,297);state=await request('status');updateBed(machineProfile());await describeJob();render();}).finally(poll);
+ perform(async()=>{await root.PlotterProfiles?.ready;updateBed(machineProfile());await refreshSavedPages();const catalogue=await root.PersonalCatalogue.ready;inventory=catalogue.pens;await refreshPorts();const saved=await request('job');job=saved.job;currentGcode=saved.text||'';swatchSheet=currentGcode.startsWith('; SWATCH_SHEET v1\n');if(swatchSheet)selectPage(210,297);state=await request('status');updateBed(machineProfile());await describeJob();render();}).finally(poll);
 })(typeof window==='undefined'?globalThis:window);
