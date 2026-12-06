@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#202620">
+<title>Halftone Studio</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="brand"><span class="mark" aria-hidden="true">⠿</span><h1>Halftone Studio</h1></div>
+  <button id="download" class="primary" disabled>Download SVG <span aria-hidden="true">↓</span></button>
+</header>
+<main>
+  <aside>
+    <section>
+      <h2>Photograph</h2>
+      <div class="file-actions">
+        <label class="button file">Open image<input id="photo" type="file" accept="image/*"></label>
+        <button id="sample">Try sample</button>
+      </div>
+      <p id="source-name">Images are processed on your device.</p>
+    </section>
+    <section>
+      <h2>Paper</h2>
+      <label class="field">Size<select id="paper">
+        <option value="148,105">A6 landscape</option><option value="105,148">A6 portrait</option>
+        <option value="210,148">A5 landscape</option><option value="148,210">A5 portrait</option>
+        <option value="297,210">A4 landscape</option><option value="210,297">A4 portrait</option>
+        <option value="custom">Custom</option>
+      </select></label>
+      <div class="pair">
+        <label class="field">Width (mm)<input id="width" type="number" required min="20" max="420" step="0.1" value="148" disabled></label>
+        <label class="field">Height (mm)<input id="height" type="number" required min="20" max="420" step="0.1" value="105" disabled></label>
+      </div>
+      <label class="field">Image fit<select id="fit"><option value="contain">Show whole image</option><option value="cover">Crop to paper</option></select></label>
+    </section>
+    <section>
+      <h2>Dot pattern</h2>
+      <label class="slider"><span>Spacing <output id="spacing-value"></output></span><input id="spacing" type="range" min="0.8" max="5" step="0.1" value="1.8"></label>
+      <label class="slider"><span>Maximum dot size <output id="size-value"></output></span><input id="size" type="range" min="20" max="95" value="90"></label>
+      <label class="slider"><span>Contrast <output id="contrast-value"></output></span><input id="contrast" type="range" min="0.5" max="2.5" step="0.05" value="1.15"></label>
+      <label class="slider"><span>Highlight cutoff <output id="cutoff-value"></output></span><input id="cutoff" type="range" min="0" max="60" value="8"></label>
+    </section>
+    <section>
+      <h2>SVG export</h2>
+      <label class="field">Dot style<select id="mode"><option value="filled">Filled circles</option><option value="outline">Circle outlines</option><option value="spiral">Spiral-filled dots</option></select></label>
+      <div class="pair">
+        <label class="field">Pen width (mm)<input id="pen" type="number" required min="0.2" max="2" step="0.001" value="0.36"></label>
+        <label class="field">Ink colour<input id="ink" type="color" value="#263b31"></label>
+      </div>
+      <p id="mode-help"></p>
+    </section>
+  </aside>
+  <div class="workbench">
+    <div class="toolbar"><h2>Preview</h2><div class="switch" aria-label="Preview view"><button id="result-view" aria-pressed="true">Halftone</button><button id="original-view" aria-pressed="false">Original</button></div></div>
+    <div id="stage" class="stage">
+      <div id="paper-preview" class="sheet"><canvas id="preview" aria-label="Image preview"></canvas></div>
+    </div>
+    <div class="metrics">
+      <div><span>Paper</span><strong id="dimensions">148 × 105 mm</strong></div>
+      <div><span>Dots</span><strong id="count">—</strong></div>
+      <div><span id="travel-label">Outline length</span><strong id="travel">—</strong></div>
+    </div>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+</body>
+</html>
