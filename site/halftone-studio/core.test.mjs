@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDots, renderSvg } from './core.mjs';
+import { makeDots, renderSvg } from './core.js';
 
 test('black produces a large dot, grey a smaller dot, and white none', () => {
   const image = { width: 3, height: 1, data: [0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255] };

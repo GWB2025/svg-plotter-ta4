@@ -1,4 +1,4 @@
-import { makeDots, renderSvg } from './core.mjs';
+import { makeDots, renderSvg } from './core.js';
 
 const byId = id => document.getElementById(id);
 const preview = byId('preview');
