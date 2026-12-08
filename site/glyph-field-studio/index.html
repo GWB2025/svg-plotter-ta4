@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <meta name="description" content="Draw rounded glyphs on a triangular lattice and export a layered SVG for your pen plotter.">
+  <title>Glyph Field Studio</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M5 15v5h14v-5"/></symbol>
+    <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2.1 0 3.7-2.2 5.1-4.6M13 8.5C14.5 6.8 16 6 18 6h3m-4-4 4 4-4 4"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.4"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><path d="m10 14 4-4m-5 1-2 2a3.5 3.5 0 0 0 5 5l2-2m-4-8 2-2a3.5 3.5 0 0 1 5 5l-2 2"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 8h6m4 0h8M3 16h10m4 0h4"/><circle cx="11" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5-9-5Zm1 5 8 4 8-4m-16 5 8 4 8-4"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+  </svg>
+  <header class="masthead">
+    <div class="brand"><img src="./mark.svg" alt="" width="44" height="44"><h1>Glyph Field <em>Studio</em></h1></div>
+    <div class="header-actions">
+      <button type="button" class="quiet" id="about-button"><svg aria-hidden="true"><use href="#info"/></svg>About</button>
+      <button type="button" class="export" id="export"><svg aria-hidden="true"><use href="#download"/></svg>Export SVG</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="preview" id="preview" aria-labelledby="preview-heading">
+      <div class="preview-bar">
+        <h2 id="preview-heading"><span class="square-mark" aria-hidden="true"></span>Print preview</h2>
+        <div class="preview-tools">
+          <button type="button" id="copy" class="tool" title="Copy a link to this drawing" aria-label="Copy drawing link"><svg aria-hidden="true"><use href="#share"/></svg></button>
+          <button type="button" id="expand-button" class="tool" title="Expand preview" aria-label="Expand preview"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+        </div>
+      </div>
+      <div class="board" id="board">
+        <div class="paper-frame" id="frame">
+          <i></i><i></i><i></i><i></i>
+          <div class="sheet" id="sheet" aria-live="off"><noscript>Enable JavaScript to draw a glyph field.</noscript></div>
+        </div>
+      </div>
+      <div class="sheet-caption"><span id="paper-caption"></span><span id="path-caption"></span></div>
+      <fieldset class="view-control">
+        <legend class="visually-hidden">Drawing layers</legend>
+        <span class="view-title" aria-hidden="true"><svg><use href="#layers"/></svg>Drawing view</span>
+        <div class="view-options">
+          <label><input type="radio" name="view" value="outline"><span>Outline</span></label>
+          <label><input type="radio" name="view" value="routes" checked><span>Routes</span></label>
+          <label><input type="radio" name="view" value="construction"><span>Construction</span></label>
+        </div>
+      </fieldset>
+    </section>
+    <aside class="panel" aria-label="Drawing settings">
+      <div class="panel-heading"><h2>Generator</h2><svg aria-hidden="true"><use href="#tune"/></svg></div>
+      <div class="seed-row">
+        <label for="seed">Drawing seed<input id="seed" type="text" maxlength="32" autocomplete="off" spellcheck="false" value="081226"></label>
+        <button type="button" id="shuffle-button" class="shuffle"><svg aria-hidden="true"><use href="#shuffle"/></svg>New variation</button>
+      </div>
+      <fieldset class="layout-control">
+        <legend>Grid layout</legend>
+        <div class="layout-options">
+          <label><input type="radio" name="layout" value="fill" checked><span><svg viewBox="0 0 40 30" class="lattice-icon" data-layout="fill" aria-hidden="true"></svg>Full sheet</span></label>
+          <label><input type="radio" name="layout" value="hex"><span><svg viewBox="0 0 40 30" class="lattice-icon" data-layout="hex" aria-hidden="true"></svg>Hexagon</span></label>
+        </div>
+      </fieldset>
+      <div class="slider-row"><label for="columns">Grid columns</label><output for="columns" id="columns-value">11</output><input type="range" id="columns" min="5" max="19" step="2" value="11"></div>
+      <div class="slider-row"><label for="links">Linked edges</label><output for="links" id="links-value">23%</output><input type="range" id="links" min="7" max="40" value="23"></div>
+      <div class="slider-row"><label for="radius">Outline radius</label><output for="radius" id="radius-value">46%</output><input type="range" id="radius" min="16" max="50" value="46"></div>
+      <hr>
+      <h3>Paper &amp; ink</h3>
+      <div class="paper-row"><label for="paper">Paper size<select id="paper"><option value="A6">A6 postcard</option><option value="A5">A5 sheet</option><option value="A4">A4 sheet</option></select></label>
+        <fieldset class="orientation"><legend>Orientation</legend><div>
+          <label title="Portrait"><input type="radio" name="orientation" value="portrait" checked aria-label="Portrait"><span><i></i></span></label>
+          <label title="Landscape"><input type="radio" name="orientation" value="landscape" aria-label="Landscape"><span><i></i></span></label>
+        </div></fieldset>
+      </div>
+      <fieldset class="ink-control"><legend>Route ink</legend><div class="ink-row">
+        <div class="swatches">
+          <label style="--ink:#25715a" title="Fern"><input type="radio" name="ink" value="fern" aria-label="Fern" checked><span></span></label>
+          <label style="--ink:#365b9c" title="Cobalt"><input type="radio" name="ink" value="cobalt" aria-label="Cobalt"><span></span></label>
+          <label style="--ink:#ad472e" title="Oxide"><input type="radio" name="ink" value="oxide" aria-label="Oxide"><span></span></label>
+          <label style="--ink:#282e2b" title="Carbon"><input type="radio" name="ink" value="carbon" aria-label="Carbon"><span></span></label>
+        </div><span id="ink-name">Fern</span></div></fieldset>
+      <label class="switch-row"><span>Concentric fill</span><input type="checkbox" id="rings"><i></i></label>
+    </aside>
+  </main>
+  <footer><span>Inspired by Dan Catt’s <a href="https://www.patreon.com/revdancatt/posts/glyphs-update-177639756" target="_blank" rel="noopener">Glyphs update one <svg aria-hidden="true"><use href="#external"/></svg></a></span><a href="../">SVG Plotter studios <svg aria-hidden="true"><use href="#external"/></svg></a></footer>
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="dialog-top"><img src="./mark.svg" width="36" height="36" alt=""><button class="tool" id="close-about" type="button" aria-label="Close About"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <h2 id="about-title">About Glyph Field Studio</h2>
+    <p>Choose <b>Construction</b> to see the lattice. Each coloured line joins two neighbouring dots. A rounded outline wraps each line, and touching outlines merge. Toggle <b>Outline</b> to see the resulting glyphs on their own.</p>
+    <p><b>Grid columns</b> sets the number of sites across the short side. <b>Linked edges</b> sets the proportion of neighbouring pairs to join. <b>Outline radius</b> is measured as a percentage of the distance between dots.</p>
+    <p>The drawing seed recalls a pattern with the same settings. The link button copies the entire setup. <b>Export SVG</b> saves the visible layers at the selected paper size for plotting. Concentric fill adds clipped circular pen strokes. Dense sheets use wider ring spacing to fit SVG Plotter’s import limit.</p>
+    <p class="source-note">An independent interpretation of Dan Catt’s 8 December 2026 study. <a href="https://www.patreon.com/revdancatt/posts/glyphs-update-177639756" target="_blank" rel="noopener">Read the original post ↗</a></p>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Drawing link</h2><label>Copy this address<input type="url" id="share-url" readonly></label><form method="dialog"><button class="export">Done</button></form></dialog>
+  <div id="status" role="status" aria-live="polite"></div>
+</body>
+</html>
