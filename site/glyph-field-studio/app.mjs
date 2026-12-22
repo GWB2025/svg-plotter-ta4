@@ -25,7 +25,7 @@ function updateControls() {
   byId('custom-panel').hidden=state.pen!=='custom';
   byId('ring-panel').hidden=!state.rings;
   byId('pen-hint').textContent=state.pen==='legacy'?'Original: outlines 0.30, rings 0.22, routes 0.65 mm.': 'All layers use '+penWidth(state,'outlines')+' mm. Measure your dry ink line for greatest accuracy.';
-  byId('rings').checked=state.rings;
+  byId('rings-toggle').checked=state.rings;
   byId('ink-name').textContent=inks[state.ink].name;
   for (const key of sliderKeys) {
     const [min,max]=ranges[key];
@@ -214,7 +214,7 @@ byId('customWidth').addEventListener('change',e=>{
   if (Number.isFinite(value) && value>=0.1 && value<=1.5) change({customWidth:Math.round(value*100)/100});
   else { e.target.value=state.customWidth; notify('Enter a line width between 0.10 and 1.50 mm.'); }
 });
-byId('rings').addEventListener('change',e=>change({rings:e.target.checked}));
+byId('rings-toggle').addEventListener('change',e=>change({rings:e.target.checked}));
 const seedInput=byId('seed');
 seedInput.addEventListener('change',()=>change({seed:seedInput.value.trim() || state.seed}));
 seedInput.addEventListener('keydown',e=>{if(e.key==='Enter') seedInput.blur();});
