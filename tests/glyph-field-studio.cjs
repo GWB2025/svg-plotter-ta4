@@ -208,3 +208,17 @@ test('dense bookmark and business card drawings remain within the import budget'
     assert.ok(Buffer.byteLength(svgDocument(art,s))<8*1024*1024);
   }
 });
+
+test('studio controls match the script and do not collide with SVG layer IDs', () => {
+  const fs=require('node:fs'), path=require('node:path');
+  const root=path.join(__dirname,'../site/glyph-field-studio');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const js=fs.readFileSync(path.join(root,'app.mjs'),'utf8');
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(ids.length,new Set(ids).size);
+  for (const [,id] of js.matchAll(/byId\('([^']+)'\)/g)) assert.ok(ids.includes(id),'Missing control '+id);
+  for (const id of ['outlines','rings','routes','points']) assert.ok(!ids.includes(id),'Layer ID collision: '+id);
+  for (const id of ['columns','links','radius','omit','ringSpacing']) {
+    assert.ok(ids.includes(id) && ids.includes(id+'-value'),'Slider binding: '+id);
+  }
+});
