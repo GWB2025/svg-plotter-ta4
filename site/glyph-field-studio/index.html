@@ -7,8 +7,8 @@
   <meta name="description" content="Draw rounded glyphs on a triangular lattice and export a layered SVG for your pen plotter.">
   <title>Glyph Field Studio</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -54,6 +54,17 @@
           <label><input type="radio" name="view" value="construction"><span>Construction</span></label>
         </div>
       </fieldset>
+      <section class="simulation" aria-label="Plot simulation">
+        <div class="sim-header"><strong>Plot simulation</strong><span id="sim-status" role="status">Ready</span></div>
+        <div class="sim-controls">
+          <button type="button" id="play" class="shuffle" aria-label="Play plot simulation">▶ Play</button>
+          <button type="button" id="stop" class="secondary" disabled>Reset</button>
+          <label for="speed" class="speed-label">Speed<select id="speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option></select></label>
+        </div>
+        <progress id="sim-progress" max="1" value="0" aria-label="Plotting progress"></progress>
+        <p class="hint">Pen-up travel is shown by a hollow marker. Timing is illustrative.</p>
+      </section>
+      <div class="metrics" aria-live="polite"><span id="travel-caption"></span><span id="budget-caption"></span></div>
     </section>
     <aside class="panel" aria-label="Drawing settings">
       <div class="panel-heading"><h2>Generator</h2><svg aria-hidden="true"><use href="#tune"/></svg></div>
@@ -71,9 +82,13 @@
       <div class="slider-row"><label for="columns">Grid columns</label><output for="columns" id="columns-value">11</output><input type="range" id="columns" min="5" max="19" step="2" value="11"></div>
       <div class="slider-row"><label for="links">Linked edges</label><output for="links" id="links-value">23%</output><input type="range" id="links" min="7" max="40" value="23"></div>
       <div class="slider-row"><label for="radius">Outline radius</label><output for="radius" id="radius-value">46%</output><input type="range" id="radius" min="16" max="50" value="46"></div>
+      <div class="slider-row"><label for="omit">Omit interior strokes</label><output for="omit" id="omit-value">0%</output><input type="range" id="omit" min="0" max="100" step="1" value="0"></div>
+      <p class="hint">Seeded omissions affect route lines and ring arcs, not the outer glyphs.</p>
+      <label class="select-field" for="order">Plotting order<select id="order"><option value="sequential">Sequential</option><option value="random">Seeded random</option><option value="interleaved">Interleaved</option></select></label>
+      <p class="hint">Reorders strokes within each pen layer.</p>
       <hr>
       <h3>Paper &amp; ink</h3>
-      <div class="paper-row"><label for="paper">Paper size<select id="paper"><option value="A6">A6 postcard</option><option value="A5">A5 sheet</option><option value="A4">A4 sheet</option></select></label>
+      <div class="paper-row"><label for="paper">Paper size<select id="paper"><option value="A6">A6 postcard</option><option value="A5">A5 sheet</option><option value="A4">A4 sheet</option><option value="business">Business card · 85 × 55</option><option value="bookmark">Bookmark · 180 × 50</option></select></label>
         <fieldset class="orientation"><legend>Orientation</legend><div>
           <label title="Portrait"><input type="radio" name="orientation" value="portrait" checked aria-label="Portrait"><span><i></i></span></label>
           <label title="Landscape"><input type="radio" name="orientation" value="landscape" aria-label="Landscape"><span><i></i></span></label>
@@ -86,7 +101,14 @@
           <label style="--ink:#ad472e" title="Oxide"><input type="radio" name="ink" value="oxide" aria-label="Oxide"><span></span></label>
           <label style="--ink:#282e2b" title="Carbon"><input type="radio" name="ink" value="carbon" aria-label="Carbon"><span></span></label>
         </div><span id="ink-name">Fern</span></div></fieldset>
-      <label class="switch-row"><span>Concentric fill</span><input type="checkbox" id="rings"><i></i></label>
+      <label class="select-field" for="pen">Pen / physical line width<select id="pen"><option value="legacy">Original layer widths</option><option value="EF">Extra fine · 0.36 mm</option><option value="F">Fine · 0.46 mm</option><option value="M">Medium · 0.56 mm</option><option value="B">Broad · 0.675 mm</option><option value="custom">Measured / custom</option></select></label>
+      <div id="custom-panel" hidden><label for="customWidth">Measured line width (mm)</label><input class="number-field" type="number" id="customWidth" min="0.1" max="1.5" step="0.01" value="0.36"></div>
+      <p class="hint" id="pen-hint">Original widths vary by layer.</p>
+      <label class="switch-row"><span>Concentric fill</span><input type="checkbox" id="rings-toggle"><i></i></label>
+      <div id="ring-panel" hidden>
+        <div class="slider-row"><label for="ringSpacing">Ring spacing</label><output id="ringSpacing-value" for="ringSpacing">Auto</output><input type="range" id="ringSpacing" min="0" max="5" step="0.1" value="0"></div>
+        <p class="hint" id="spacing-hint"></p>
+      </div>
     </aside>
   </main>
   <footer><span>Inspired by Dan Catt’s <a href="https://www.patreon.com/revdancatt/posts/glyphs-update-177639756" target="_blank" rel="noopener">Glyphs update one <svg aria-hidden="true"><use href="#external"/></svg></a></span><a href="../">SVG Plotter studios <svg aria-hidden="true"><use href="#external"/></svg></a></footer>
@@ -95,7 +117,8 @@
     <h2 id="about-title">About Glyph Field Studio</h2>
     <p>Choose <b>Construction</b> to see the lattice. Each coloured line joins two neighbouring dots. A rounded outline wraps each line, and touching outlines merge. Toggle <b>Outline</b> to see the resulting glyphs on their own.</p>
     <p><b>Grid columns</b> sets the number of sites across the short side. <b>Linked edges</b> sets the proportion of neighbouring pairs to join. <b>Outline radius</b> is measured as a percentage of the distance between dots.</p>
-    <p>The drawing seed recalls a pattern with the same settings. The link button copies the entire setup. <b>Export SVG</b> saves the visible layers at the selected paper size for plotting. Concentric fill adds clipped circular pen strokes. Dense sheets use wider ring spacing to fit SVG Plotter’s import limit.</p>
+    <p>The drawing seed recalls a pattern with the same settings. The link button copies the entire setup. <b>Export SVG</b> saves the visible layers at the selected paper size for plotting. Concentric fill adds clipped circular pen strokes. Dense sheets use wider ring spacing to fit SVG Plotter’s import limit. Use a pen-width preset or enter a dry-line measurement in millimetres to preview the actual geometric stroke thickness. Ring spacing is increased when necessary to leave at least 0.15 mm between ideal parallel pen strokes; ink spread and crossings may still overlap.</p>
+    <p>Omit interior strokes for an open, varied pattern. The seeded random and interleaved orders change the SVG path sequence within each layer, not the artwork. Plot simulation follows that sequence, including pen-up moves; the plotter software may optimise or change the sequence. Export always saves the full drawing, not an animation frame. Existing drawing links retain their original settings.</p>
     <p class="source-note">An independent interpretation of Dan Catt’s 8 December 2026 study. <a href="https://www.patreon.com/revdancatt/posts/glyphs-update-177639756" target="_blank" rel="noopener">Read the original post ↗</a></p>
   </dialog>
   <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Drawing link</h2><label>Copy this address<input type="url" id="share-url" readonly></label><form method="dialog"><button class="export">Done</button></form></dialog>

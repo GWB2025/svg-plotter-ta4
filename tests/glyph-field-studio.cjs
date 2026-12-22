@@ -100,3 +100,125 @@ test('a dense A4 construction drawing with rings stays inside SVG Plotter’s im
   const steps=lengths.reduce((sum,length)=>sum+Math.ceil(length*Math.SQRT2/0.2)+1,0);
   assert.ok(steps<250000,'Estimated import points: '+steps);
 });
+
+test('new stock sizes are exact and preserve orientation', async () => {
+  const {papers}=await import('../site/glyph-field-studio/geometry.mjs');
+  for (const [paper,dimensions] of [['business',[55,85]],['bookmark',[50,180]]]) {
+    assert.deepEqual(papers[paper],dimensions);
+    for (const orientation of ['portrait','landscape']) {
+      const s={...defaults,paper,orientation,columns:5};
+      const art=generate(s);
+      assert.deepEqual([art.w,art.h],orientation==='portrait'?dimensions:[...dimensions].reverse());
+      assert.match(svgDocument(art,s),new RegExp('width="'+art.w+'mm" height="'+art.h+'mm"'));
+    }
+  }
+});
+
+test('pen widths are physical and legacy widths remain available', async () => {
+  const {penWidth}=await import('../site/glyph-field-studio/geometry.mjs');
+  const art=generate(defaults);
+  assert.equal(penWidth(defaults,'routes'),0.65);
+  for (const [pen,width] of [['EF',0.36],['F',0.46],['M',0.56],['B',0.675],['custom',0.45]]) {
+    const s={...defaults,pen,customWidth:0.45,view:'construction'};
+    assert.equal(penWidth(s,'outlines'),width);
+    assert.equal(penWidth(s,'routes'),width);
+    assert.ok([...svgDocument(art,s).matchAll(/stroke-width="([^"]+)"/g)].every(m=>+m[1]===width));
+  }
+});
+
+test('seeded omission is monotonic and independent of draw order; outlines stay intact', async () => {
+  const {svgLayers}=await import('../site/glyph-field-studio/geometry.mjs');
+  const s={...defaults,rings:true};
+  const art=generate(s);
+  const get=(omit,order)=>svgLayers(art,{...s,omit,order});
+  const full=get(0,'sequential'), partial=get(45,'sequential'), none=get(100,'sequential');
+  assert.deepEqual(full[0],partial[0]);
+  assert.deepEqual(full[0],none[0]);
+  const paths=layers=>layers.filter(l=>['routes','rings'].includes(l.id)).flatMap(l=>l.paths.map(p=>p.d));
+  assert.ok(paths(partial).length>0 && paths(partial).length<paths(full).length);
+  assert.deepEqual(paths(none),[]);
+  assert.deepEqual(paths(partial).sort(),paths(get(45,'random')).sort());
+  assert.deepEqual(paths(partial).sort(),paths(get(45,'interleaved')).sort());
+});
+
+test('plot orders are reproducible permutations within each pen layer', async () => {
+  const {orderPaths}=await import('../site/glyph-field-studio/geometry.mjs');
+  const paths=Array.from({length:12},(_,i)=>i);
+  const random=orderPaths(paths,'random','123');
+  assert.deepEqual(random,orderPaths(paths,'random','123'));
+  assert.notDeepEqual(random,orderPaths(paths,'random','124'));
+  assert.notDeepEqual(random,paths);
+  assert.deepEqual([...random].sort((a,b)=>a-b),paths);
+  assert.deepEqual(orderPaths(paths,'interleaved','123'),[0,2,4,6,8,10,1,3,5,7,9,11]);
+  assert.deepEqual(orderPaths(paths,'sequential','123'),paths);
+});
+
+test('ring spacing responds to the chosen spacing and physical pen width', () => {
+  const s={...defaults,rings:true,pen:'custom',customWidth:1.2,ringSpacing:0.5};
+  const a=generate(s);
+  assert.ok(a.ringSpacing>=1.35-1e-9);
+  const b=generate({...s,ringSpacing:4});
+  assert.ok(b.ringSpacing>=4);
+  assert.ok(b.arcs.length<a.arcs.length);
+});
+
+test('old links retain defaults and new settings round-trip safely', async () => {
+  const {readSettings}=await import('../site/glyph-field-studio/geometry.mjs');
+  assert.deepEqual(readSettings('#seed=081226'),defaults);
+  const s={...defaults,pen:'custom',customWidth:0.43,ringSpacing:1.7,omit:75,order:'random',paper:'bookmark'};
+  assert.deepEqual(readSettings('#'+new URLSearchParams(s)),s);
+  assert.equal(readSettings('#customWidth=Infinity&omit=-1&order=bad').customWidth,defaults.customWidth);
+  assert.equal(readSettings('#customWidth=Infinity&omit=-1&order=bad').omit,defaults.omit);
+});
+
+test('plot simulation distinguishes pen-up movement and pen-down drawing', async () => {
+  const {makeTimeline,locate}=await import('../site/glyph-field-studio/animation.mjs');
+  const plan=makeTimeline([{length:10,start:{x:3,y:4},end:{x:13,y:4}},{length:5,start:{x:13,y:7},end:{x:18,y:7}}]);
+  assert.equal(plan.total,23);
+  assert.equal(plan.travel,8);
+  assert.deepEqual(locate(plan,2.5),{index:0,down:false,fraction:0.5});
+  assert.deepEqual(locate(plan,10),{index:0,down:true,fraction:0.5});
+  assert.deepEqual(locate(plan,16.5),{index:1,down:false,fraction:0.5});
+  assert.deepEqual(locate(plan,23),{index:1,down:true,fraction:1});
+  assert.equal(locate(makeTimeline([]),0),null);
+});
+
+test('SVG layers and metrics describe only the strokes actually exported', async () => {
+  const {svgLayers,plotStats}=await import('../site/glyph-field-studio/geometry.mjs');
+  const s={...defaults,omit:100,view:'routes',rings:true,pen:'EF'};
+  const art=generate(s);
+  const layers=svgLayers(art,s);
+  const stats=plotStats(layers);
+  const svg=svgDocument(art,s,layers);
+  assert.equal(stats.paths,art.loops.length);
+  assert.equal((svg.match(/<path /g)||[]).length,stats.paths);
+  assert.ok(stats.length>0 && stats.points<250000);
+  assert.doesNotMatch(svg,/id="routes"|id="rings"/);
+  assert.match(svg,/&quot;omit&quot;:100/);
+});
+
+test('dense bookmark and business card drawings remain within the import budget', async () => {
+  const {svgLayers,plotStats}=await import('../site/glyph-field-studio/geometry.mjs');
+  for (const paper of ['bookmark','business']) for (const orientation of ['portrait','landscape']) {
+    const s={...defaults,paper,orientation,columns:19,links:40,radius:50,rings:true,ringSpacing:0.1,pen:'B',view:'construction'};
+    const art=generate(s);
+    assert.ok(art.loops.length>0);
+    const stats=plotStats(svgLayers(art,s));
+    assert.ok(stats.points<=250000,paper+' '+orientation+': '+stats.points);
+    assert.ok(Buffer.byteLength(svgDocument(art,s))<8*1024*1024);
+  }
+});
+
+test('studio controls match the script and do not collide with SVG layer IDs', () => {
+  const fs=require('node:fs'), path=require('node:path');
+  const root=path.join(__dirname,'../site/glyph-field-studio');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const js=fs.readFileSync(path.join(root,'app.mjs'),'utf8');
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(ids.length,new Set(ids).size);
+  for (const [,id] of js.matchAll(/byId\('([^']+)'\)/g)) assert.ok(ids.includes(id),'Missing control '+id);
+  for (const id of ['outlines','rings','routes','points']) assert.ok(!ids.includes(id),'Layer ID collision: '+id);
+  for (const id of ['columns','links','radius','omit','ringSpacing']) {
+    assert.ok(ids.includes(id) && ids.includes(id+'-value'),'Slider binding: '+id);
+  }
+});
