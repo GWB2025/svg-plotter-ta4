@@ -104,7 +104,7 @@
       <label class="select-field" for="pen">Pen / physical line width<select id="pen"><option value="legacy">Original layer widths</option><option value="EF">Extra fine · 0.36 mm</option><option value="F">Fine · 0.46 mm</option><option value="M">Medium · 0.56 mm</option><option value="B">Broad · 0.675 mm</option><option value="custom">Measured / custom</option></select></label>
       <div id="custom-panel" hidden><label for="customWidth">Measured line width (mm)</label><input class="number-field" type="number" id="customWidth" min="0.1" max="1.5" step="0.01" value="0.36"></div>
       <p class="hint" id="pen-hint">Original widths vary by layer.</p>
-      <label class="switch-row"><span>Concentric fill</span><input type="checkbox" id="rings"><i></i></label>
+      <label class="switch-row"><span>Concentric fill</span><input type="checkbox" id="rings-toggle"><i></i></label>
       <div id="ring-panel" hidden>
         <div class="slider-row"><label for="ringSpacing">Ring spacing</label><output id="ringSpacing-value" for="ringSpacing">Auto</output><input type="range" id="ringSpacing" min="0" max="5" step="0.1" value="0"></div>
         <p class="hint" id="spacing-hint"></p>
