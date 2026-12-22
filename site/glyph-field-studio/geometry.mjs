@@ -1,7 +1,7 @@
 const ROW_HEIGHT = Math.sqrt(3) / 2;
 const TAU = 2 * Math.PI;
 
-export const papers = { A6: [105, 148], A5: [148, 210], A4: [210, 297] };
+export const papers = { A6: [105, 148], A5: [148, 210], A4: [210, 297], business: [55, 85], bookmark: [50, 180] };
 export const inks = {
   fern: { name: 'Fern', route: '#25715a', point: '#b9452e' },
   cobalt: { name: 'Cobalt', route: '#365b9c', point: '#b9452e' },
@@ -11,7 +11,40 @@ export const inks = {
 export const defaults = {
   seed: '081226', layout: 'fill', columns: 11, links: 23, radius: 46,
   paper: 'A6', orientation: 'portrait', view: 'routes', ink: 'fern', rings: false,
+  omit: 0, order: 'sequential', pen: 'legacy', customWidth: 0.36, ringSpacing: 0,
 };
+
+export const paperNames = {A6:'A6', A5:'A5', A4:'A4', business:'Business card', bookmark:'Bookmark'};
+export const pens = {EF:0.36, F:0.46, M:0.56, B:0.675};
+export const ranges = {columns:[5,19,2], links:[7,40,1], radius:[16,50,1], omit:[0,100,1],
+  customWidth:[0.1,1.5,0.01], ringSpacing:[0,5,0.1]};
+export const choices = {
+  layout:['fill','hex'], view:['outline','routes','construction'], paper:Object.keys(papers),
+  orientation:['portrait','landscape'], ink:Object.keys(inks),
+  order:['sequential','random','interleaved'], pen:['legacy',...Object.keys(pens),'custom'],
+};
+export function readSettings(hash) {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const settings = {...defaults};
+  for (const [key,allowed] of Object.entries(choices)) {
+    if (allowed.includes(params.get(key))) settings[key]=params.get(key);
+  }
+  for (const [key,[min,max,step]] of Object.entries(ranges)) {
+    if (!params.has(key) || !params.get(key).trim()) continue;
+    const n=Number(params.get(key));
+    const ticks=(n-min)/step;
+    if (Number.isFinite(n) && n>=min && n<=max && Math.abs(ticks-Math.round(ticks))<1e-8) settings[key]=n;
+  }
+  const seed=params.get('seed')?.trim().slice(0,32);
+  if (seed) settings.seed=seed;
+  settings.rings=params.get('rings')==='true';
+  return settings;
+}
+
+export function penWidth(settings, layer) {
+  if (settings.pen==='custom') return settings.customWidth;
+  return pens[settings.pen] ?? ({outlines:0.3, rings:0.22, routes:0.65, points:0.3}[layer]);
+}
 
 export function lattice(width, height, columns, layout) {
   const margin = Math.min(width, height) * 0.055;
@@ -225,7 +258,7 @@ export function ringFill(loops, centre, spacing) {
 
 // SVG Plotter resamples each stroke at 0.2 mm using the transform's
 // Frobenius norm. Budget for all layers so changing view keeps the same rings.
-function plotterRingFill(loops,routes,grid,centre) {
+function plotterRingFill(loops,routes,grid,centre,settings) {
   const samples=length=>Math.ceil(length*Math.SQRT2/0.2)+2;
   const outlineSamples=loops.reduce((total,loop)=>{
     const length=loop.reduce((sum,a,i)=>{
@@ -237,53 +270,97 @@ function plotterRingFill(loops,routes,grid,centre) {
   const fixedSamples=outlineSamples+routes.length*samples(grid.pitch)
     +grid.points.length*samples(TAU*Math.min(0.42,grid.pitch*0.044));
   const remaining=240000-fixedSamples;
-  let spacing=Math.max(0.9,grid.pitch*0.16);
+  const requested=settings.ringSpacing || Math.max(0.9,grid.pitch*0.16);
+  let spacing=Math.max(requested,penWidth(settings,'rings')+0.15);
   while (true) {
     const arcs=ringFill(loops,centre,spacing);
     const used=arcs.reduce((sum,arc)=>sum+samples(arc.r*(arc.end-arc.start)),0);
-    if (used<=remaining || !arcs.length) return arcs;
+    if (used<=remaining || !arcs.length) return {arcs,spacing};
     spacing*=Math.max(1.2,1.05*used/Math.max(1,remaining));
   }
 }
 
 export function generate(settings) {
+  settings={...defaults,...settings};
   let [w,h]=papers[settings.paper];
   if (settings.orientation==='landscape') [w,h]=[h,w];
   const grid=lattice(w,h,settings.columns,settings.layout);
   const routes=makeRoutes(grid,settings.seed,settings.links);
   const loops=outlines(routes,grid.pitch*settings.radius/100,grid.pitch);
   const centre={x:w/2,y:h/2};
-  const arcs=settings.rings ? plotterRingFill(loops,routes,grid,centre) : [];
-  return {w,h,grid,routes,loops,arcs,centre};
+  const {arcs,spacing:ringSpacing}=settings.rings ? plotterRingFill(loops,routes,grid,centre,settings) : {arcs:[],spacing:0};
+  return {w,h,grid,routes,loops,arcs,centre,ringSpacing};
 }
 
 const number = n=>Number(n.toFixed(3));
 const xy = p=>number(p.x)+' '+number(p.y);
 const escape = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 
-export function svgDocument(art,settings) {
-  const {w,h,grid,routes,loops,arcs,centre}=art;
-  const ink=inks[settings.ink];
-  function layer(id,label,colour,width,paths) {
-    return '<g id="'+id+'" inkscape:groupmode="layer" inkscape:label="'+label+'" fill="none" stroke="'+colour+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round">\n'
-      +paths.map(d=>'<path d="'+d+'"/>').join('\n')+'\n</g>';
+// Each layer owns its ordering and omission stream, so changing the draw order
+// cannot change the selected strokes or the number of pen changes.
+export function orderPaths(paths,order,seed) {
+  if (order==='interleaved') return paths.filter((_,i)=>i%2===0).concat(paths.filter((_,i)=>i%2===1));
+  const result=paths.slice();
+  if (order==='random') {
+    const random=seededRandom(seed);
+    for (let i=result.length-1;i>0;i--) {
+      const j=Math.floor(random()*(i+1));
+      [result[i],result[j]]=[result[j],result[i]];
+    }
   }
-  const layers=[layer('outlines','Outlines','#303631',0.3,loops.map(loop=>'M'+loop.map(xy).join(' L')+' Z'))];
+  return result;
+}
+
+const polyLength=loop=>loop.reduce((sum,a,i)=>{
+  const b=loop[(i+1)%loop.length];
+  return sum+Math.hypot(a.x-b.x,a.y-b.y);
+},0);
+
+export function svgLayers(art,settings) {
+  settings={...defaults,...settings};
+  const {grid,routes,loops,arcs,centre}=art;
+  const ink=inks[settings.ink];
+  const layers=[];
+  function layer(id,label,colour,paths,omittable=false) {
+    if (omittable && settings.omit) {
+      const random=seededRandom(settings.seed+':omit:'+id);
+      paths=paths.filter(()=>random()*100>=settings.omit);
+    }
+    layers.push({id,label,colour,width:penWidth(settings,id),
+      paths:orderPaths(paths,settings.order,settings.seed+':order:'+id)});
+  }
+  layer('outlines','Outlines','#303631',loops.map(loop=>({d:'M'+loop.map(xy).join(' L')+' Z',length:polyLength(loop)})));
   if (arcs.length) {
     const paths=arcs.map(({r,start,end})=>{
       const at=a=>xy({x:centre.x+r*Math.cos(a),y:centre.y+r*Math.sin(a)});
-      return 'M'+at(start)+' A'+number(r)+' '+number(r)+' 0 0 1 '+at(end);
+      return {d:'M'+at(start)+' A'+number(r)+' '+number(r)+' 0 0 1 '+at(end),length:r*(end-start)};
     });
-    layers.push(layer('rings','Concentric fill','#303631',0.22,paths));
+    layer('rings','Concentric fill','#303631',paths,true);
   }
   if (settings.view!=='outline') {
-    layers.push(layer('routes','Routes',ink.route,0.65,routes.map(([a,b])=>'M'+xy(a)+' L'+xy(b))));
+    layer('routes','Routes',ink.route,routes.map(([a,b])=>({d:'M'+xy(a)+' L'+xy(b),length:Math.hypot(a.x-b.x,a.y-b.y)})),true);
   }
   if (settings.view==='construction') {
     const r=Math.min(0.42,grid.pitch*0.044);
-    const paths=grid.points.map(p=>'M'+xy({x:p.x-r,y:p.y})+' a'+number(r)+' '+number(r)+' 0 1 0 '+number(2*r)+' 0 a'+number(r)+' '+number(r)+' 0 1 0 '+number(-2*r)+' 0 Z');
-    layers.push(layer('points','Construction dots',ink.point,0.3,paths));
+    layer('points','Construction dots',ink.point,grid.points.map(p=>({
+      d:'M'+xy({x:p.x-r,y:p.y})+' a'+number(r)+' '+number(r)+' 0 1 0 '+number(2*r)+' 0 a'+number(r)+' '+number(r)+' 0 1 0 '+number(-2*r)+' 0 Z',length:TAU*r})));
+  }
+  return layers;
+}
+
+export function plotStats(layers) {
+  const paths=layers.flatMap(l=>l.paths);
+  return {paths:paths.length,length:paths.reduce((sum,p)=>sum+p.length,0),
+    points:paths.reduce((sum,p)=>sum+Math.ceil(p.length*Math.SQRT2/0.2)+2,0)};
+}
+
+export function svgDocument(art,settings,layers=svgLayers(art,settings)) {
+  settings={...defaults,...settings};
+  const {w,h}=art;
+  function render({id,label,colour,width,paths}) {
+    return '<g id="'+id+'" inkscape:groupmode="layer" inkscape:label="'+label+'" fill="none" stroke="'+colour+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round">\n'
+      +paths.map(({d})=>'<path d="'+d+'"/>').join('\n')+'\n</g>';
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w+'mm" height="'+h+'mm" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Generated glyph field">\n'
-    +'<title>Glyph Field Studio · seed '+escape(settings.seed)+'</title>\n<metadata>'+escape(JSON.stringify(settings))+'</metadata>\n'+layers.join('\n')+'\n</svg>';
+    +'<title>Glyph Field Studio · seed '+escape(settings.seed)+'</title>\n<metadata>'+escape(JSON.stringify(settings))+'</metadata>\n'+layers.filter(l=>l.paths.length).map(render).join('\n')+'\n</svg>';
 }
